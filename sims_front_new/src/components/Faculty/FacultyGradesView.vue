@@ -239,6 +239,7 @@ const filterSubject = () => {
         let section_filtration = []
         let gradelvl_filtration = []
         let program_filtration = []
+        let course_filtration = []
         let grades_filtration = []
 
         // run yung correct matches then filter naten students masterlist then push if match yung enr_id
@@ -302,9 +303,10 @@ const filterSubject = () => {
                     program_filtration = Object.groupBy(y, program => program.enr_program);
                     gradelvl_filtration = Object.groupBy(program_filtration[programId], gradelvl => gradelvl.enr_gradelvl);
                     section_filtration = Object.groupBy(gradelvl_filtration[gradelvlId], section => section.enr_section);
+                    course_filtration = Object.groupBy(section_filtration[sectionId], course => course.enr_course);
 
-                    let final_data = section_filtration
-                    finalStudentList.value = final_data[sectionId]
+                    let final_data = course_filtration
+                    finalStudentList.value = final_data[courseId]
 
                     // section_filtration = Object.groupBy(y, section => section.enr_section); //old code
                     // finalStudentList.value = section_filtration[sectionId] //old code
@@ -331,10 +333,10 @@ const filterSubject = () => {
                     program_filtration = Object.groupBy(students_filtration, program => program.enr_program);
                     gradelvl_filtration = Object.groupBy(program_filtration[programId], gradelvl => gradelvl.enr_gradelvl);
                     section_filtration = Object.groupBy(gradelvl_filtration[gradelvlId], section => section.enr_section);
-                    // console.log(section_filtration)
+                    course_filtration = Object.groupBy(section_filtration[sectionId], course => course.enr_course);
 
-                    let final_data = section_filtration
-                    finalStudentList.value = final_data[sectionId]
+                    let final_data = course_filtration
+                    finalStudentList.value = final_data[courseId]
                     // section_filtration = Object.groupBy(students_filtration, section => section.enr_section); //old code
                     // finalStudentList.value = section_filtration[sectionId] // old code
                     // alert('Records Loaded Successfully')
@@ -516,6 +518,23 @@ const generateSheet = (type) => {
 }
 
 
+const subjectsFiltered = ref([])
+const filterSubjectSelection = () => {
+    subjectsFiltered.value = [];
+    filterSubjectId.value = 0
+
+    const group = Object.values(groupedAssignmentSubject.value).find(group =>
+        group.some(item => item.lf_lnid == filterLnid.value)
+    );
+
+    if (group) {
+        // filterSubjectId.value = group[0].subj_id;
+        subjectsFiltered.value = group.filter(item => item.lf_lnid == filterLnid.value);
+
+    }
+
+}
+
 const openTip = () => {
     openTipModal.value = !openTipModal.value
 }
@@ -541,7 +560,7 @@ const openTip = () => {
                 <div class="row neu-card p-3 d-flex g-1">
                     <div class="col-md-12 col-lg-5">
                         <p>Course/Section</p>
-                        <select class="neu-input neu-select" v-model="filterLnid">
+                        <select class="neu-input neu-select" v-model="filterLnid" @change="filterSubjectSelection()">
                             <option value="0">
                                 Select Class
                             </option>
@@ -556,8 +575,8 @@ const openTip = () => {
                             <option value="0">
                                 Select Subject
                             </option>
-                            <option v-for="(gpa, indexer) in groupedAssignmentSubject" :value="gpa[0].subj_id">
-                                {{ gpa[0].subj_name }} {{ gpa[0].subj_code }}
+                            <option v-for="(gpa, indexer) in subjectsFiltered" :value="gpa.subj_id">
+                                {{ gpa.subj_name }} {{ gpa.subj_code }}
                             </option>
                         </select>
                     </div>

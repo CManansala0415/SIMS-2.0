@@ -441,7 +441,6 @@ const assignSubject = (timeid, timeday, index, subjectid, building, classroom, m
             title: "Oops...",
             text: "Please select the checkbox first before assigning a subject!",
         })
-
     }
     
 
@@ -1575,7 +1574,7 @@ const addToList = (mode, data, day) => {
                                                 readonly placeholder="—" />
                                         </template>
                                         <input type="hidden" readonly v-model="tm.sched_mon" />
-                                        <input type="hidden" id="openScheduler" readonly data-bs-toggle="modal" data-bs-target="#schedulermodal"/>
+                                        <input type="hidden" id="openScheduler" readonly data-bs-toggle="modal"  data-bs-target="#schedulermodal"/>
                                     </div>
                                 </div>
                             </td>
@@ -1592,8 +1591,7 @@ const addToList = (mode, data, day) => {
                                     </div>
                                     <div class="p-1 w-100">
                                         <template v-if="tm.sched_tue_code">
-                                            <div class="sched-tile neu-pastel-mint" data-bs-toggle="modal"
-                                                data-bs-target="#schedulermodal"
+                                            <div class="sched-tile neu-pastel-mint"
                                                 @click="assignSubject(tm.timeid, 'Tuesday', index, tm.sched_tue, tm.sched_tue_bid, tm.sched_tue_classrid, tm.sched_tue_mergeable, tm)">
                                                 <div class="tile-code">{{ tm.sched_tue_code }}</div>
                                                 <div class="tile-sec">{{ tm.tue_sec_name }}</div>
@@ -1606,7 +1604,7 @@ const addToList = (mode, data, day) => {
                                                 readonly placeholder="—" />
                                         </template>
                                         <input type="hidden" readonly v-model="tm.sched_tue" />
-                                        <input type="hidden" id="openScheduler" readonly data-bs-toggle="modal" data-bs-target="#schedulermodal"/>
+                                        <input type="hidden" id="openScheduler" readonly data-bs-toggle="modal"  data-bs-target="#schedulermodal"/>
                                         </div>
                                     </div>
                             </td>
@@ -1623,8 +1621,7 @@ const addToList = (mode, data, day) => {
                                     </div>
                                     <div class="p-1 w-100">
                                         <template v-if="tm.sched_wed_code">
-                                            <div class="sched-tile neu-pastel-sky" data-bs-toggle="modal"
-                                                data-bs-target="#schedulermodal"
+                                            <div class="sched-tile neu-pastel-sky"
                                                 @click="assignSubject(tm.timeid, 'Wednesday', index, tm.sched_wed, tm.sched_wed_bid, tm.sched_wed_classrid, tm.sched_wed_mergeable, tm)">
                                                 <div class="tile-code">{{ tm.sched_wed_code }}</div>
                                                 <div class="tile-sec">{{ tm.wed_sec_name }}</div>
@@ -1637,7 +1634,7 @@ const addToList = (mode, data, day) => {
                                                 readonly placeholder="—" />
                                         </template>
                                         <input type="hidden" readonly v-model="tm.sched_wed" />
-                                        <input type="hidden" id="openScheduler" readonly data-bs-toggle="modal" data-bs-target="#schedulermodal"/>
+                                        <input type="hidden" id="openScheduler" readonly data-bs-toggle="modal"  data-bs-target="#schedulermodal"/>
                                     </div>
                                 </div>
                             </td>
@@ -1654,8 +1651,7 @@ const addToList = (mode, data, day) => {
                                     </div>
                                     <div class="p-1 w-100">
                                         <template v-if="tm.sched_thurs_code">
-                                            <div class="sched-tile neu-pastel-blue" data-bs-toggle="modal"
-                                                data-bs-target="#schedulermodal"
+                                            <div class="sched-tile neu-pastel-blue"
                                                 @click="assignSubject(tm.timeid, 'Thursday', index, tm.sched_thurs, tm.sched_thurs_bid, tm.sched_thurs_classrid, tm.sched_thurs_mergeable, tm)">
                                                 <div class="tile-code">{{ tm.sched_thurs_code }}</div>
                                                 <div class="tile-sec">{{ tm.thurs_sec_name }}</div>
@@ -1668,7 +1664,7 @@ const addToList = (mode, data, day) => {
                                                 readonly placeholder="—" />
                                         </template>
                                         <input type="hidden" readonly v-model="tm.sched_thurs" />
-                                        <input type="hidden" id="openScheduler" readonly data-bs-toggle="modal" data-bs-target="#schedulermodal"/>
+                                        <input type="hidden" id="openScheduler" readonly data-bs-toggle="modal"  data-bs-target="#schedulermodal"/>
                                     </div>
                                 </div>
                             </td>
@@ -1685,8 +1681,7 @@ const addToList = (mode, data, day) => {
                                     </div>
                                     <div class="p-1 w-100">
                                         <template v-if="tm.sched_fri_code">
-                                            <div class="sched-tile neu-pastel-purple" data-bs-toggle="modal"
-                                                data-bs-target="#schedulermodal"
+                                            <div class="sched-tile neu-pastel-purple"
                                                 @click="assignSubject(tm.timeid, 'Friday', index, tm.sched_fri, tm.sched_fri_bid, tm.sched_fri_classrid, tm.sched_fri_mergeable, tm)">
                                                 <div class="tile-code">{{ tm.sched_fri_code }}</div>
                                                 <div class="tile-sec">{{ tm.fri_sec_name }}</div>
@@ -1699,7 +1694,7 @@ const addToList = (mode, data, day) => {
                                                 readonly placeholder="—" />
                                         </template>
                                         <input type="hidden" readonly v-model="tm.sched_fri" />
-                                        <input type="hidden" id="openScheduler" readonly data-bs-toggle="modal" data-bs-target="#schedulermodal"/>
+                                        <input type="hidden" id="openScheduler" readonly data-bs-toggle="modal"  data-bs-target="#schedulermodal"/>
                                     </div>
                                 </div>
                             </td>
@@ -1716,8 +1711,7 @@ const addToList = (mode, data, day) => {
                                     </div>
                                     <div class="p-1 w-100">
                                         <template v-if="tm.sched_sat_code">
-                                            <div class="sched-tile neu-pastel-pink" data-bs-toggle="modal"
-                                                data-bs-target="#schedulermodal"
+                                            <div class="sched-tile neu-pastel-pink"
                                                 @click="assignSubject(tm.timeid, 'Saturday', index, tm.sched_sat, tm.sched_sat_bid, tm.sched_sat_classrid, tm.sched_sat_mergeable, tm)">
                                                 <div class="tile-code">{{ tm.sched_sat_code }}</div>
                                                 <div class="tile-sec">{{ tm.sat_sec_name }}</div>
@@ -1730,7 +1724,7 @@ const addToList = (mode, data, day) => {
                                                 readonly placeholder="—" />
                                         </template>
                                         <input type="hidden" readonly v-model="tm.sched_sat" />
-                                        <input type="hidden" id="openScheduler" readonly data-bs-toggle="modal" data-bs-target="#schedulermodal"/>
+                                        <input type="hidden" id="openScheduler" readonly data-bs-toggle="modal"  data-bs-target="#schedulermodal"/>
                                     </div>
                                 </div>
                             </td>
@@ -1747,8 +1741,7 @@ const addToList = (mode, data, day) => {
                                     </div>
                                     <div class="p-1 w-100">
                                         <template v-if="tm.sched_sun_code">
-                                            <div class="sched-tile neu-pastel-red" data-bs-toggle="modal"
-                                                data-bs-target="#schedulermodal"
+                                            <div class="sched-tile neu-pastel-red"
                                                 @click="assignSubject(tm.timeid, 'Sunday', index, tm.sched_sun, tm.sched_sun_bid, tm.sched_sun_classrid, tm.sched_sun_mergeable, tm)">
                                                 <div class="tile-code">{{ tm.sched_sun_code }}</div>
                                                 <div class="tile-sec">{{ tm.sun_sec_name }}</div>
@@ -1761,7 +1754,7 @@ const addToList = (mode, data, day) => {
                                                 readonly placeholder="—" />
                                         </template>
                                         <input type="hidden" readonly v-model="tm.sched_sun" />
-                                        <input type="hidden" id="openScheduler" readonly data-bs-toggle="modal" data-bs-target="#schedulermodal"/>
+                                        <input type="hidden" id="openScheduler" readonly data-bs-toggle="modal"  data-bs-target="#schedulermodal"/>
                                     </div>
                                 </div>
                             </td>

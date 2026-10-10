@@ -156,7 +156,7 @@ onMounted(async () => {
 
 
 const scheduleData = ref([])
-const loadingSchedule = ref(false)
+const loadingSchedule = ref(true)
 const subjectDetails = (status, index) => {
     loadingSchedule.value = true
     showSubjects.value = status
