@@ -785,10 +785,15 @@ const refresh = () => {
                                 <!-- onkeydown="return /[0-9]/i.test(event.key)" -->
                                 <div class="text-start">
                                     <label for="cellphone">Cellphone No.</label>
-                                    <input class="neu-input" type="number" name="cellphone" id="cellphone" autocomplete="off"
+                                    <div class="d-flex">
+                                        <input class="" type="text" value="+63" disabled style="width: 50px; text-align:center; border:none; background-color:transparent">
+                                        <input class="neu-input" type="number" name="cellphone" id="cellphone" autocomplete="off"
                                         placeholder="Cellphone No." v-model="personal.per_contact"
                                         minlength="9" maxlength="9" required :disabled="saving?true:false">
+                                    </div>
                                 </div>
+
+                                
                                 <div class="text-start">
                                     <label for="peremail">Email</label>
                                     <input class="neu-input" type="peremail" name="peremail" id="peremail" placeholder="Email" autocomplete="off"
@@ -1082,9 +1087,15 @@ const refresh = () => {
                         </div>
                         <div class="col-12 text-start mb-2">
                             <label for="famcontactno">Contact No.</label>
-                            <input type="number" class="neu-input" id="famcontactno" aria-describedby="famcontactno" autocomplete="off"
+                             <!-- <input type="number" class="neu-input" id="famcontactno" aria-describedby="famcontactno" autocomplete="off"
                                 v-model="famMembersInfo.fam_contact"
+                                minlength="9" maxlength="9" :disabled="saving?true:false"> -->
+                            <div class="d-flex">
+                                <input class="" type="text" value="+63" disabled style="width: 50px; text-align:center; border:none; background-color:transparent">
+                                <input class="neu-input" type="number" name="famcontactno" id="famcontactno" autocomplete="off"
+                                placeholder="Cellphone No."  v-model="famMembersInfo.fam_contact"
                                 minlength="9" maxlength="9" :disabled="saving?true:false">
+                            </div>
                         </div>
                         <div class="col-12 text-start mb-2">
                             <label for="famemail">Email</label>

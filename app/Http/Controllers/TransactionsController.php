@@ -351,17 +351,30 @@ class TransactionsController extends Controller
     public function getPaymentDetails($id, $billtype)
     {   
         if($id == 0){
-            $payment = DB::table('def_accounts_payment')->orderBy('acy_accid','DESC')
-            ->where('acy_billtype', '=',  $billtype)
+            $payment = DB::table('def_accounts_payment as py')->orderBy('py.acy_accid','DESC')
+            ->leftJoin('def_employee as emp', 'py.acy_cashier','=','emp.emp_id')
+            ->select(
+                'py.*',
+                \DB::raw('CONCAT_WS(" ", emp.emp_firstname, emp.emp_lastname) AS cashier_name')
+
+            )
+            ->where('py.acy_billtype', '=',  $billtype)
             ->get();
+
 
             return $data = [
                 'data' => $payment,
             ];
         }else{
-            $payment = DB::table('def_accounts_payment')->orderBy('acy_accid','DESC')
-            ->where('acy_accid', '=',  $id)
-            ->where('acy_billtype', '=',  $billtype)
+            $payment = DB::table('def_accounts_payment as py')->orderBy('py.acy_accid','DESC')
+            ->leftJoin('def_employee as emp', 'py.acy_cashier','=','emp.emp_id')
+            ->select(
+                'py.*',
+                \DB::raw('CONCAT_WS(" ", emp.emp_firstname, emp.emp_lastname) AS cashier_name')
+
+            )
+            ->where('py.acy_accid', '=',  $id)
+            ->where('py.acy_billtype', '=',  $billtype)
             ->get();
 
             return $data = [

@@ -618,24 +618,134 @@ class CommandController extends Controller
         }
 
         if($course !=0){
-           $launch = DB::table('def_launch')
-                ->where('ln_course','=', $course)
+
+            $launch = DB::table('def_launch')
+                ->where('ln_course', $course)
                 ->get();
+
+            DB::beginTransaction();
+
+            try {
+
+                foreach ($launch as $ln) {
+
+                    $subjects = DB::table('def_launch_occupancy_faculty')
+                        ->where('occ_lnid', $ln->ln_id)
+                        ->get();
+
+                    foreach ($subjects as $subject) {
+
+                        switch($subject->occ_day){
+                                case 'Monday':
+                                    DB::table('def_launch_occupancy_subjects')
+                                    ->where('occ_time','=', $subject->occ_time)
+                                    ->where('occ_mon_schedid','=', $subject->occ_subjid)
+                                    ->update([
+                                        'occ_mon_schedid' => null,
+                                    ]);
+                                break;
+                                case 'Tuesday':
+                                    DB::table('def_launch_occupancy_subjects')
+                                    ->where('occ_time','=', $subject->occ_time)
+                                    ->where('occ_tue_schedid','=', $subject->occ_subjid)
+                                    ->update([
+                                        'occ_tue_schedid' => null,
+                                    ]);
+                                break;
+                                case 'Wednesday':
+                                    DB::table('def_launch_occupancy_subjects')
+                                    ->where('occ_time','=', $subject->occ_time)
+                                    ->where('occ_wed_schedid','=', $subject->occ_subjid)
+                                    ->update([
+                                        'occ_wed_schedid' => null,
+                                    ]);
+                                break;
+                                case 'Thursday':
+                                    DB::table('def_launch_occupancy_subjects')
+                                    ->where('occ_time','=', $subject->occ_time)
+                                    ->where('occ_thurs_schedid','=', $subject->occ_subjid)
+                                    ->update([
+                                        'occ_thurs_schedid' => null,
+                                    ]);
+                                break;
+                                case 'Friday':
+                                    DB::table('def_launch_occupancy_subjects')
+                                    ->where('occ_time','=', $subject->occ_time)
+                                    ->where('occ_fri_schedid','=', $subject->occ_subjid)
+                                    ->update([
+                                        'occ_fri_schedid' => null,
+                                    ]);
+                                break;
+                                case 'Saturday':
+                                    DB::table('def_launch_occupancy_subjects')
+                                    ->where('occ_time','=', $subject->occ_time)
+                                    ->where('occ_sat_schedid','=', $subject->occ_subjid)
+                                    ->update([
+                                        'occ_sat_schedid' => null,
+                                    ]);
+                                break;
+                                case 'Sunday':
+                                    DB::table('def_launch_occupancy_subjects')
+                                    ->where('occ_time','=', $subject->occ_time)
+                                    ->where('occ_sun_schedid','=', $subject->occ_subjid)
+                                    ->update([
+                                        'occ_sun_schedid' => null,
+                                    ]);
+                                break;
+                            }
+                    }
+
+                    DB::table('def_launch')
+                        ->where('ln_id', $ln->ln_id)
+                        ->delete();
+
+                    DB::table('def_launch_faculty')
+                        ->where('lf_lnid', $ln->ln_id)
+                        ->delete();
+
+                    DB::table('def_launch_occupancy_faculty')
+                        ->where('occ_lnid', $ln->ln_id)
+                        ->delete();
+
+                    DB::table('def_launch_schedule')
+                        ->where('sched_lnid', $ln->ln_id)
+                        ->delete();
+                }
+
+                DB::commit();
+
+            } catch (\Throwable $e) {
+                DB::rollBack();
+                throw $e; // or return an error response
+            }
         }else{
             // truncate these table to start new tables in fresh state after backuping important information
-            DB::table('def_enrollment')->truncate();
-            DB::table('def_milestone')->truncate();
-            DB::table('def_faculty_grading_header')->truncate();
-            DB::table('def_faculty_grading_sheet')->truncate();
-            DB::table('def_launch')->truncate();
-            DB::table('def_launch_faculty')->truncate();
-            DB::table('def_employee_load')->truncate();         
+
+            DB::beginTransaction();
+
+            try {
+
+               DB::table('def_enrollment')->truncate();
+                DB::table('def_milestone')->truncate();
+                DB::table('def_faculty_grading_header')->truncate();
+                DB::table('def_faculty_grading_sheet')->truncate();
+                DB::table('def_launch')->truncate();
+                DB::table('def_launch_faculty')->truncate();
+                DB::table('def_employee_load')->truncate();   
+            } 
+            
+            catch (\Exception $e) {
+                DB::rollBack();
+                throw $e;
+            }       
+                  
         }
 
         return $data = [
             'date' => $date,
             'userid' => $userid,
             'persons' => $persons,
+            'launch' => $launch,
             'status' => 200,
         ];
     }

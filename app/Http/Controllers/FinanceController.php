@@ -944,6 +944,7 @@ class FinanceController extends Controller
             ->leftJoin('def_gradelvl as gradelvl', 'das.soa_gradelvl', '=', 'gradelvl.grad_id')
             ->leftJoin('sett_quarter as quarter', 'das.soa_quarter', '=', 'quarter.quar_id')
             ->leftJoin('def_section as section', 'das.soa_section', '=', 'section.sec_id')
+            ->leftJoin('def_student_identification as studid', 'das.soa_personid', '=', 'studid.ident_personid')
             ->select(
                 'das.*',
                 'subj.*',
@@ -953,8 +954,10 @@ class FinanceController extends Controller
                 'person.per_lastname',
                 'person.per_suffixname',
                 'person.per_email',
+                'person.per_profile',
                 'course.prog_code',
                 'course.prog_name',
+                'studid.ident_identification as student_id',
                 'program.dtype_desc as program_desc',
                 'gradelvl.grad_name as gradelvl_desc',
                 'quarter.quar_desc as quarter_desc',
@@ -1069,9 +1072,12 @@ class FinanceController extends Controller
         // joined
         $scholarship2 = DB::table('def_accounts_scholarship as sch')
         ->leftJoin('def_enrollment as enr', 'sch.sch_personid','=','enr.enr_personid') 
+        ->leftJoin('def_employee as emp', 'sch.sch_addedby','=','emp.emp_id')
         ->select(
             'sch.*',
             'enr.*',
+            \DB::raw('CONCAT_WS(" ", emp.emp_firstname, emp.emp_lastname) AS addedby_name')
+
         )
         ->where('sch.sch_status', '=',  1)
         ->where('sch.sch_personid', '=',  $id)
@@ -1144,9 +1150,11 @@ class FinanceController extends Controller
         // joined
         $otherCharges2 = DB::table('def_accounts_other_charges as oth')
         ->leftJoin('def_enrollment as enr', 'oth.oth_personid','=','enr.enr_personid') 
+        ->leftJoin('def_employee as emp', 'oth.oth_addedby','=','emp.emp_id') 
         ->select(
             'oth.*',
             'enr.*',
+            \DB::raw('CONCAT_WS(" ", emp.emp_firstname, emp.emp_lastname) AS addedby_name')
         )
         ->where('oth.oth_status', '=',  1)
         ->where('oth.oth_personid', '=',  $id)

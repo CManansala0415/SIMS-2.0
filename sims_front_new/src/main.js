@@ -50,7 +50,26 @@ import {
   faThumbsDown,
   faCakeCandles,
   faGift,
-  faMoneyBill
+  faMoneyBill,
+  faChartPie,
+  faFileInvoiceDollar,
+  faCreditCard,
+  faBuildingColumns,
+  faFileInvoice,
+  faFileCirclePlus,
+  faFileCircleMinus,
+  faFileCircleCheck,
+  faFileCircleXmark,
+  faFileLines,
+  faFileArrowUp,
+  faFileArrowDown,
+  faHashtag,
+  faMoneyCheckDollar,
+  faUser,
+  faClock,
+  faLayerGroup,
+  faCalendar,
+  faEnvelope,
 } from '@fortawesome/free-solid-svg-icons'
 
 /* add icons to the library */
@@ -58,7 +77,9 @@ library.add(
   faUserSecret, faPen, faTrash, faGear, faIdCardClip, faSearch,
   faPowerOff, faAdd, faPrint, faTag, faRotateLeft, faEye, faEarListen,
   faFolder, faPills, faKey, faUserPlus, faIdCard, faGraduationCap, faCashRegister, faFloppyDisk, faArrowsRotate, faWrench,
-  faHand, faBook, faDownload, faBan, faUpload, faFileExcel, faThumbsUp, faThumbsDown, faCakeCandles, faGift, faMoneyBill
+  faHand, faBook, faDownload, faBan, faUpload, faFileExcel, faThumbsUp, faThumbsDown, faCakeCandles, faGift, faMoneyBill, faChartPie, faFileInvoiceDollar,
+  faCreditCard, faBuildingColumns, faFileInvoice, faFileCirclePlus, faFileCircleMinus, faFileCircleCheck, faFileCircleXmark, faFileLines, faFileArrowUp, faFileArrowDown,
+  faMoneyCheckDollar, faHashtag, faUser, faClock, faLayerGroup, faCalendar, faEnvelope
    
 )
 

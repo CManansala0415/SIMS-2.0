@@ -30,7 +30,7 @@ const props = defineProps({
     },
     demoData: {
     },
-    
+
 })
 const account = computed(() => {
     return props.accountData
@@ -68,7 +68,7 @@ const bankTransferName = ref('')
 const bankTransferNo = ref('')
 
 const setValues = () => {
-    amountPaid.value = account.value.by_pass? amountTobePaid.value:0
+    amountPaid.value = account.value.by_pass ? amountTobePaid.value : 0
     chequeBankName.value = ''
     chequeNo.value = ''
     bankTransferName.value = ''
@@ -83,12 +83,26 @@ const receiptSeries = ref([])
 const today = ref('');
 
 onMounted(() => {
+    loadData()
+})
+
+const loadData = () =>{
+
+    paymentMode.value = ''
+    amountPaid.value = 0
+    bankTransferName.value = ''
+    bankTransferNo.value = ''
+    paymentMode.value = ''
+    chequeBankName.value = ''
+    chequeNo.value = ''
+    byPassRemarks.value = ''
+    disabler.value = false
+    
     //prevent e and negative
     // console.log(demographData.value)
     // console.log(account.value)
     document.querySelector(".amount-text").addEventListener("keypress", function (evt) {
-        if (evt.which != 8 && evt.which != 0 && evt.which < 48 || evt.which > 57)
-        {
+        if (evt.which != 8 && evt.which != 0 && evt.which < 48 || evt.which > 57) {
             evt.preventDefault();
         }
     });
@@ -103,19 +117,19 @@ onMounted(() => {
 
     getUserID().then((results) => {
         userID.value = results.account.data.id
-        let userfname = results.employee.emp_firstname? results.employee.emp_firstname : ''
-        let usermname = results.employee.emp_middlename? results.employee.emp_middlename : ''
-        let userlname = results.employee.emp_lastname? results.employee.emp_lastname : ''
-        let usersname = results.employee.emp_suffixname? results.employee.emp_suffixname : ''
+        let userfname = results.employee.emp_firstname ? results.employee.emp_firstname : ''
+        let usermname = results.employee.emp_middlename ? results.employee.emp_middlename : ''
+        let userlname = results.employee.emp_lastname ? results.employee.emp_lastname : ''
+        let usersname = results.employee.emp_suffixname ? results.employee.emp_suffixname : ''
 
         userName.value = userfname + ' ' + usermname + ' ' + userlname + ' ' + usersname
-        
-        let accfname = account.value.per_firstname? account.value.per_firstname : ''
-        let accmname = account.value.per_middlename? account.value.per_middlename : ''
-        let acclname = account.value.per_lastname? account.value.per_lastname : ''
-        let accsname = account.value.per_suffixname? account.value.per_suffixname : ''
 
-        account.value.acr_personname? personName.value = account.value.acr_personname : personName.value = accfname + ' ' + accmname + ' ' + acclname + ' ' + accsname
+        let accfname = account.value.per_firstname ? account.value.per_firstname : ''
+        let accmname = account.value.per_middlename ? account.value.per_middlename : ''
+        let acclname = account.value.per_lastname ? account.value.per_lastname : ''
+        let accsname = account.value.per_suffixname ? account.value.per_suffixname : ''
+
+        account.value.acr_personname ? personName.value = account.value.acr_personname : personName.value = accfname + ' ' + accmname + ' ' + acclname + ' ' + accsname
 
         // identify if tuition of not
         if (billType.value == 1) {
@@ -128,10 +142,10 @@ onMounted(() => {
             payment.value = results.data
             let x = payment.value.slice(-1).pop()
 
-            
-            if(billType.value == 1){ // means tuition = 1 ,  request = 2
+
+            if (billType.value == 1) { // means tuition = 1 ,  request = 2
                 balance.value = typeof x !== 'undefined' ? x.acy_balance : account.value.acs_balance
-            }else{
+            } else {
                 balance.value = typeof x !== 'undefined' ? x.acy_balance : account.value.acr_total
             }
 
@@ -143,89 +157,91 @@ onMounted(() => {
             })
 
 
-                getTransactionDetails(0, 0, '', '', '', 2, accountId.value, billType.value).then((transact) => {
+            getTransactionDetails(0, 0, '', '', '', 2, accountId.value, billType.value).then((transact) => {
 
-                    getSetSeries(userID.value).then(async(series) => {
-                        receiptOrSeries.value.push(...series.or_series)
-                        receiptPrSeries.value.push(...series.pr_series)
-                        receiptSeries.value.push(...series.or_series, ...series.pr_series)  
+                getSetSeries(userID.value).then(async (series) => {
+                    receiptOrSeries.value.push(...series.or_series)
+                    receiptPrSeries.value.push(...series.pr_series)
+                    receiptSeries.value.push(...series.or_series, ...series.pr_series)
 
-                        if(billType.value == 1){
-                            if(receiptPrSeries.value.length <= 0){
+                    if (billType.value == 1) {
+                        if (receiptPrSeries.value.length <= 0) {
+                            Swal.fire({
+                                title: "Error",
+                                text: "Series not found, please setup the series first to proceed payment",
+                                icon: "error"
+                            }).then(() => {
+                                // location.reload()
+                                loadData()
+                            });
+                        } else {
+                            seriesNoStart.value = receiptPrSeries.value[0].sr_prefix + '-' + receiptPrSeries.value[0].sr_year + '-' + receiptPrSeries.value[0].sr_start
+                            seriesNoLimit.value = receiptPrSeries.value[0].sr_prefix + '-' + receiptPrSeries.value[0].sr_year + '-' + receiptPrSeries.value[0].sr_end
+
+                            let exist = await getUsedSeries(receiptPrSeries.value[0].sr_start, receiptPrSeries.value[0].sr_end, receiptPrSeries.value[0].sr_year);
+                            let latestpattern = receiptPrSeries.value[0].sr_start; // default if no data found
+
+                            if (exist.data && exist.data.length > 0) {
+                                latestpattern = Math.max(...exist.data.map(item => Number(item.acy_series_pattern)));
+                            }
+
+                            seriesNoActual.value = receiptPrSeries.value[0].sr_prefix + '-' + receiptPrSeries.value[0].sr_year + '-' + (Number(latestpattern) + 1);
+                            checking.value = false
+                        }
+                    } else {
+                        if (receiptPrSeries.value.length <= 0) {
+                            Swal.fire({
+                                title: "Error",
+                                text: "Series not found, please setup the series first to proceed payment",
+                                icon: "error"
+                            }).then(() => {
+                                // location.reload()
+                                loadData()
+                            });
+                        } else {
+                            if (transact.data[0].acr_docstamp === 'underfined') {
                                 Swal.fire({
                                     title: "Error",
-                                    text: "Series not found, please setup the series first to proceed payment",
+                                    text: "Unknown error occured, try again later",
                                     icon: "error"
                                 }).then(() => {
-                                    location.reload()
+                                    // location.reload()
+                                    loadData()
                                 });
-                            }else{
-                                seriesNoStart.value = receiptPrSeries.value[0].sr_prefix+ '-' + receiptPrSeries.value[0].sr_year+ '-' + receiptPrSeries.value[0].sr_start
-                                seriesNoLimit.value = receiptPrSeries.value[0].sr_prefix+ '-' + receiptPrSeries.value[0].sr_year+ '-' + receiptPrSeries.value[0].sr_end
+                            } else {
+                                !transact.data[0].acr_docstamp ? receiptType.value = 1 : receiptType.value = 2
+                                seriesNoStart.value = receiptOrSeries.value[0].sr_prefix + '-' + receiptOrSeries.value[0].sr_year + '-' + receiptOrSeries.value[0].sr_start
+                                seriesNoLimit.value = receiptOrSeries.value[0].sr_prefix + '-' + receiptOrSeries.value[0].sr_year + '-' + receiptOrSeries.value[0].sr_end
 
-                                let exist = await getUsedSeries(receiptPrSeries.value[0].sr_start, receiptPrSeries.value[0].sr_end, receiptPrSeries.value[0].sr_year);
-                                let latestpattern = receiptPrSeries.value[0].sr_start; // default if no data found
+                                let exist = await getUsedSeries(receiptOrSeries.value[0].sr_start, receiptOrSeries.value[0].sr_end, receiptOrSeries.value[0].sr_year);
+                                let latestpattern = receiptOrSeries.value[0].sr_start; // default if no data found
 
                                 if (exist.data && exist.data.length > 0) {
                                     latestpattern = Math.max(...exist.data.map(item => Number(item.acy_series_pattern)));
                                 }
 
-                                seriesNoActual.value =receiptPrSeries.value[0].sr_prefix + '-' +receiptPrSeries.value[0].sr_year + '-' + (Number(latestpattern) + 1);
+                                seriesNoActual.value = receiptOrSeries.value[0].sr_prefix + '-' + receiptOrSeries.value[0].sr_year + '-' + (Number(latestpattern) + 1)
                                 checking.value = false
-                            }
-                        }else{
-                             if(receiptPrSeries.value.length <= 0){
-                                Swal.fire({
-                                    title: "Error",
-                                    text: "Series not found, please setup the series first to proceed payment",
-                                    icon: "error"
-                                }).then(() => {
-                                    location.reload()
-                                });
-                            }else{
-                                if(transact.data[0].acr_docstamp === 'underfined'){
-                                    Swal.fire({
-                                        title: "Error",
-                                        text: "Unknown error occured, try again later",
-                                        icon: "error"
-                                    }).then(() => {
-                                        location.reload()
-                                    });
-                                }else{
-                                    !transact.data[0].acr_docstamp?receiptType.value=1:receiptType.value=2
-                                    seriesNoStart.value = receiptOrSeries.value[0].sr_prefix+ '-' + receiptOrSeries.value[0].sr_year+ '-' + receiptOrSeries.value[0].sr_start
-                                    seriesNoLimit.value = receiptOrSeries.value[0].sr_prefix+ '-' + receiptOrSeries.value[0].sr_year+ '-' + receiptOrSeries.value[0].sr_end
-                                    
-                                    let exist = await getUsedSeries(receiptOrSeries.value[0].sr_start, receiptOrSeries.value[0].sr_end, receiptOrSeries.value[0].sr_year);
-                                    let latestpattern = receiptOrSeries.value[0].sr_start; // default if no data found
 
-                                    if (exist.data && exist.data.length > 0) {
-                                        latestpattern = Math.max(...exist.data.map(item => Number(item.acy_series_pattern)));
-                                    }
-                                    
-                                    seriesNoActual.value = receiptOrSeries.value[0].sr_prefix+ '-' + receiptOrSeries.value[0].sr_year+ '-' + (Number(latestpattern) + 1)
-                                    checking.value = false
-
-                                }
                             }
                         }
+                    }
 
-                        if(account.value.by_pass){
-                            amountPaid.value = amountTobePaid.value
-                        }else{
-                            amountPaid.value = 0
-                        }
-                    })
-
-                    
-                    
+                    if (account.value.by_pass) {
+                        amountPaid.value = amountTobePaid.value
+                    } else {
+                        amountPaid.value = 0
+                    }
                 })
+
+
+
+            })
 
             // console.log(account.value)
         })
     })
-
-})
+}
 
 
 const verifyReceiptSeries = async () => {
@@ -244,17 +260,17 @@ const verifyReceiptSeries = async () => {
     var exist = ''
     var latestpattern = ''
 
-    await getSetSeries(userID.value).then(async(results) => {
+    await getSetSeries(userID.value).then(async (results) => {
 
         let orseries = results.or_series
         let prseries = results.pr_series
 
-        if(billType.value == 1){
-            startseries = prseries[0].sr_prefix+ '-' + prseries[0].sr_year+ '-' + prseries[0].sr_start
-            limitseries = prseries[0].sr_prefix+ '-' + prseries[0].sr_year+ '-' + prseries[0].sr_end
-        }else{
-            startseries = orseries[0].sr_prefix+ '-' + orseries[0].sr_year+ '-' + orseries[0].sr_start
-            limitseries = orseries[0].sr_prefix+ '-' + orseries[0].sr_year+ '-' + orseries[0].sr_end
+        if (billType.value == 1) {
+            startseries = prseries[0].sr_prefix + '-' + prseries[0].sr_year + '-' + prseries[0].sr_start
+            limitseries = prseries[0].sr_prefix + '-' + prseries[0].sr_year + '-' + prseries[0].sr_end
+        } else {
+            startseries = orseries[0].sr_prefix + '-' + orseries[0].sr_year + '-' + orseries[0].sr_start
+            limitseries = orseries[0].sr_prefix + '-' + orseries[0].sr_year + '-' + orseries[0].sr_end
         }
 
         start = startseries.split('-'); // splits by the hyphen
@@ -268,12 +284,12 @@ const verifyReceiptSeries = async () => {
 
         if (exist.data && exist.data.length > 0) {
             latestpattern = Math.max(...exist.data.map(item => Number(item.acy_series_pattern)));
-            addedpattern=latestpattern+1
-        }else{
-            addedpattern=latestpattern
+            addedpattern = latestpattern + 1
+        } else {
+            addedpattern = latestpattern
         }
 
-        if((addedpattern > endpattern)||(addedpattern < startpattern)){
+        if ((addedpattern > endpattern) || (addedpattern < startpattern)) {
             status = 500
             Swal.fire({
                 title: "Transaction Declined",
@@ -282,7 +298,7 @@ const verifyReceiptSeries = async () => {
                 confirmButtonText: "Ok, Got it!"
             });
             disabler.value = false;
-        }else{
+        } else {
             status = 200
             finalseries = `${start[0]}-${curryear}-${addedpattern}`;
         }
@@ -297,13 +313,13 @@ const verifyReceiptSeries = async () => {
         prefix: start[0],
         status: status
     };
-   
+
 };
 
 
-const checkCounterStatus = () =>{
+const checkCounterStatus = () => {
     disabler.value = true
-    
+
     Swal.fire({
         title: "Saving Updates",
         text: "Please wait while we check all transaction details.",
@@ -313,8 +329,8 @@ const checkCounterStatus = () =>{
         }
     });
 
-    getCollectionStatus().then((results)=>{
-        if(results.data.sett_status == 0){
+    getCollectionStatus().then((results) => {
+        if (results.data.sett_status == 0) {
             Swal.close();
             Swal.fire({
                 title: "Transaction Declined",
@@ -322,7 +338,7 @@ const checkCounterStatus = () =>{
                 icon: "warning",
                 confirmButtonText: "Ok, Got it!"
             })
-        }else{
+        } else {
             setTimeout(() => {
                 initPayment();
             }, 2000);
@@ -332,15 +348,15 @@ const checkCounterStatus = () =>{
 
 const initPayment = () => {
 
-    
+
     var balance = amountTobePaid.value - amountPaid.value
     var x = {}
 
     if (amountPaid.value && receiptType.value && paymentMode.value) {
         verifyReceiptSeries().then((seriesno) => {
 
-        // console.log(seriesno); // now this will log the correct series
-            if(seriesno.status == 200){
+            // console.log(seriesno); // now this will log the correct series
+            if (seriesno.status == 200) {
                 var x = {
                     ...account.value,
                     acy_accid: accountId.value,
@@ -355,17 +371,17 @@ const initPayment = () => {
                     acy_balance: balance,
                     acy_billtype: billType.value,
 
-                    acy_series:seriesno.series,
-                    acy_series_prefix:seriesno.prefix,
-                    acy_series_year:seriesno.year,
-                    acy_series_pattern:seriesno.pattern,
+                    acy_series: seriesno.series,
+                    acy_series_prefix: seriesno.prefix,
+                    acy_series_year: seriesno.year,
+                    acy_series_pattern: seriesno.pattern,
 
                     acy_cheque_no: chequeNo.value,
                     acy_cheque_bank: chequeBankName.value,
                     acy_bank_no: bankTransferNo.value,
                     acy_transferred_bank: bankTransferName.value,
                     acy_remarks: byPassRemarks.value,
-                    
+
                 }
 
                 // console.log(seriesno.series)
@@ -389,13 +405,13 @@ const initPayment = () => {
             disabler.value = false
         });
     }
-   
+
 
 }
 
-const renderPayment = (paymentdata) =>{
+const renderPayment = (paymentdata) => {
     if (billType.value == 1) {
-        getTransactionDetails(0, 0, '', '', '', 2, accountId.value,1).then((results) => {
+        getTransactionDetails(0, 0, '', '', '', 2, accountId.value, 1).then((results) => {
             // console.log(results.data[0].acs_status)
             // console.log(paymentdata.acs_status)
             // console.log(accountId.value)
@@ -411,30 +427,30 @@ const renderPayment = (paymentdata) =>{
                         }).then(async (result) => {
                             // console.log(result)
                             // if (result.isConfirmed) {
-                                // 🔄 Show loading Swal
-                                // Swal.fire({
-                                //     title: "Generating PDF...",
-                                //     text: "Please wait while we prepare your receipt.",
-                                //     allowOutsideClick: false,
-                                //     didOpen: () => {
-                                //         Swal.showLoading();
-                                //     }
-                                // });
+                            // 🔄 Show loading Swal
+                            // Swal.fire({
+                            //     title: "Generating PDF...",
+                            //     text: "Please wait while we prepare your receipt.",
+                            //     allowOutsideClick: false,
+                            //     didOpen: () => {
+                            //         Swal.showLoading();
+                            //     }
+                            // });
 
-                                // let name = "receipt" + '-' + accountId.value;
-                                // let size = [6.823, 4.25];
-                                // // let size = [8.5, 4.25];
+                            // let name = "receipt" + '-' + accountId.value;
+                            // let size = [6.823, 4.25];
+                            // // let size = [8.5, 4.25];
 
-                                // // Wait until PDF is generated
-                                // await pdfGenerator(name, size, "landscape", 0.03);
+                            // // Wait until PDF is generated
+                            // await pdfGenerator(name, size, "landscape", 0.03);
 
-                                // // ⏳ Keep loader for 1.5s more before closing + reloading
-                                // setTimeout(() => {
-                                //     Swal.close();
-                                //     // location.reload();
-                                // }, 1000);
+                            // // ⏳ Keep loader for 1.5s more before closing + reloading
+                            // setTimeout(() => {
+                            //     Swal.close();
+                            //     // location.reload();
+                            // }, 1000);
                             // }  
-                            
+
                             // old html2pdf
                             // if (results.status == 204) {
                             //     Swal.fire({
@@ -539,10 +555,11 @@ const renderPayment = (paymentdata) =>{
 
                                 setTimeout(() => {
                                     Swal.close();
-                                    location.reload();
+                                    // location.reload();
+                                    loadData()
                                 }, 1000);
                             }
-                            
+
                         });
 
                     } else {
@@ -553,7 +570,8 @@ const renderPayment = (paymentdata) =>{
                             text: "Cannot proceed payment. Error occured, try again later",
                             icon: "question"
                         }).then(() => {
-                            location.reload()
+                            // location.reload()
+                            loadData()
                         });
                     }
                 })
@@ -564,16 +582,16 @@ const renderPayment = (paymentdata) =>{
                     title: "Changes in the system detected",
                     text: "Cannot proceed payment. This Item is removed from registrar. Please refresh the page",
                     icon: "question"
-                }).then(()=>{
+                }).then(() => {
 
                     // location.reload()
                 });
             }
         })
     } else {
-        getTransactionDetails(0, 0, '', '', '', 2, accountId.value,2).then((results) => {
+        getTransactionDetails(0, 0, '', '', '', 2, accountId.value, 2).then((results) => {
             if (results.data[0].acr_status == 1) {
-                addPayment(paymentdata).then(async(results) => {
+                addPayment(paymentdata).then(async (results) => {
                     // if (results.status == 204) {
                     //     Swal.fire({
                     //         title: "Update Successful",
@@ -635,13 +653,15 @@ const renderPayment = (paymentdata) =>{
                         } catch (err) {
                             console.error(err);
                             Swal.fire("Error", "Failed to generate receipt.", "error");
-                            location.reload();
+                            // location.reload();
+                            loadData()
                             return;
                         }
 
                         setTimeout(() => {
                             Swal.close();
-                            location.reload();
+                            // location.reload();
+                            loadData()
                         }, 1000);
                     }
                     else {
@@ -650,7 +670,8 @@ const renderPayment = (paymentdata) =>{
                             text: "Cannot proceed payment. Error occured, try again later",
                             icon: "question"
                         }).then(() => {
-                            location.reload()
+                            // location.reload()
+                            loadData()
                         });
                     }
                 })
@@ -660,365 +681,615 @@ const renderPayment = (paymentdata) =>{
                     title: "Changes in the system detected",
                     text: "Cannot proceed payment. This Item is removed from registrar. Please refresh the page",
                     icon: "question"
-                }).then(()=>{
-                    location.reload()
+                }).then(() => {
+                    // location.reload()
+                    loadData()
                 });
             }
         })
     }
-    
+
 }
 
 </script>
 
 <template>
-   
-    <div class="d-flex flex-column p-2 gap-3">
-        <div class="d-flex flex-wrap flex-column">
-            <!-- <p class="text-success fw-bold">Payment Settlement</p> -->
-            <p class="fst-italic border p-2 small-font"><span class="fw-bold">Note:
-                </span><span class="italic">Ensure that the details of the payment is correct.
-                </span></p>
-        </div>
-        <div class="small-font">
-            <NeuLoader2 v-if="checking" />
-            <div v-else class="row mb-3">
-                <div class="col-md-12 col-lg-4">
-                    <form @submit.prevent="checkCounterStatus" class="neu-card p-3 text-start">
-                        <div class="form-group p-1">
-                            <label class="text-xs">Series No.</label>
-                            <input class="neu-input" type="text"
-                                required v-model="seriesNoActual" disabled
-                            />
-                        </div>
-                        <div class="form-group p-1">
-                            <label class="text-xs">Receipt Type</label>
-                            <select class="neu-input neu-select" required v-model="receiptType" disabled="">
-                                <!-- :disabled="balance == 0 ? true : false"> -->
-                                <option value="" disabled>--Select Receipt Type--</option>
-                                <option value="1">Provisional (PR)</option>
-                                <option value="2">Official (OR)</option>
-                            </select>
-                        </div>
-                        <div class="form-group p-1">
-                            <label class="text-xs">Mode of Payment</label>
-                            <select @change="setValues()" class="neu-input neu-select" required v-model="paymentMode"
-                                :disabled="balance == 0 ? true : false">
-                                <option value="" disabled>--Select Payment Type--</option>
-                                <option value="1">Cash</option>
-                                <option value="2">Bank</option>
-                                <option value="3">Cheque</option>
-                                <option value="4">Credit</option>
-                            </select>
+    <div class="d-flex flex-column justify-content-center align-items-center w-100 p-3 neu-card-inner text-dim" style="height: 700px;">
+        <NeuLoader2 v-if="checking" />
+        <div class="overflow-auto w-100 h-100" v-else>
+            <ul class="nav nav-tabs" id="myTab" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="payment-tab" data-bs-toggle="tab" data-bs-target="#payment"
+                        type="button" role="tab" aria-controls="payment" aria-selected="true">Payment</button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="history-tab" data-bs-toggle="tab" data-bs-target="#history"
+                        type="button" role="tab" aria-controls="history" aria-selected="false">History</button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="receipt-tab" data-bs-toggle="tab" data-bs-target="#receipt"
+                        type="button" role="tab" aria-controls="receipt" aria-selected="false">Receipt</button>
+                </li>
+            </ul>
+            <div class="tab-content" id="myTabContent">
+                <div class="tab-pane fade show active" id="payment" role="tabpanel" aria-labelledby="payment-tab">
+                    <form @submit.prevent="checkCounterStatus" class="neu-card p-4 text-start">
+                        <!-- PAYMENT INFORMATION -->
+                        <div class="mb-4">
+                            <h6 class="fw-bold mb-3">
+                                <font-awesome-icon icon="fa-solid fa-file-invoice-dollar" class="me-2" />
+                                Payment Information
+                            </h6>
+
+                            <div class="row">
+
+                                <div class="col-md-6 mb-3">
+                                    <label class="text-xs mb-1">Series No.</label>
+                                    <input class="neu-input" type="text" v-model="seriesNoActual" disabled required />
+                                </div>
+
+                                <div class="col-md-6 mb-3">
+                                    <label class="text-xs mb-1">Receipt Type</label>
+                                    <select class="neu-input neu-select" v-model="receiptType" disabled required>
+                                        <option value="" disabled>-- Select Receipt Type --</option>
+                                        <option value="1">Provisional (PR)</option>
+                                        <option value="2">Official (OR)</option>
+                                    </select>
+                                </div>
+
+                                <div class="col-12">
+                                    <label class="text-xs mb-1">Mode of Payment</label>
+                                    <select class="neu-input neu-select" @change="setValues()" v-model="paymentMode"
+                                        :disabled="balance == 0" required>
+                                        <option value="" disabled>-- Select Payment Type --</option>
+                                        <option value="1">Cash</option>
+                                        <option value="2">Bank Transfer</option>
+                                        <option value="3">Cheque</option>
+                                        <option value="4">Credit</option>
+                                    </select>
+                                </div>
+
+                            </div>
                         </div>
 
-                        <div class="form-group p-1">
-                            <label class="text-xs">Actual Payment</label>
+                        <!-- PAYMENT DETAILS -->
+                        <div class="mb-4">
 
-                            <div class="d-flex gap-1">
-                                <input
-                                    v-model.number="amountPaid"
-                                    required
-                                    type="number"
-                                    step="0.01"
-                                    min="0.00"
-                                    :max="amountTobePaid"
-                                    :disabled="(balance == 0 || account.by_pass) && paymentMode"
-                                    @input="
-                                        if (amountPaid < 0) amountPaid = 0;
+                            <h6 class="fw-bold mb-3">
+                                <font-awesome-icon icon="fa-solid fa-credit-card" class="me-2" />
+                                Payment Details
+                            </h6>
+
+                            <label class="text-xs mb-1">
+                                Actual Payment
+                            </label>
+
+                            <div class="d-flex gap-3 align-items-center">
+
+                                <input v-model.number="amountPaid" required type="number" step="0.01" min="0"
+                                    :max="amountTobePaid" class="neu-input amount-text flex-grow-1"
+                                    :disabled="(balance == 0 || account.by_pass) && paymentMode" @input="
+                                    if (amountPaid < 0) amountPaid = 0;
                                         if (amountPaid > amountTobePaid) amountPaid = amountTobePaid;
-                                    "
-                                    class="neu-input amount-text"
-                                />
+                                        " />
 
-                                <div
-                                    class="form-check w-100 d-flex justify-content-center align-items-center gap-2"
-                                    v-if="balance != 0"
-                                >
-                                    <input
-                                        class="form-check-input m-0"
-                                        type="checkbox"
-                                        id="flexCheckDefault"
+                                <div class="form-check d-flex align-items-center gap-2 w-75" v-if="balance != 0">
+                                    <input class="form-check-input" type="checkbox" id="fullPayment"
                                         :disabled="disabler"
-                                        @change="amountPaid = $event.target.checked ? amountTobePaid : 0"
-                                    />
+                                        @change="amountPaid = $event.target.checked ? amountTobePaid : 0" />
 
-                                    <label class="form-check-label m-0" for="flexCheckDefault">
+                                    <label class="form-check-label fw-semibold" for="fullPayment">
                                         Full Payment
                                     </label>
+
                                 </div>
+
                             </div>
-                            <!-- Helper message -->
-                            <small v-if="amountPaid === amountTobePaid" class="text-red-500">
-                                ⚠️ Maximum allowed is {{ amountTobePaid }}
+
+                            <small class="text-success" v-if="amountPaid === amountTobePaid">
+                                Paying full outstanding balance
                             </small>
-                            <small v-else-if="amountPaid === 0" class="text-yellow-500">
-                                ⚠️ Minimum is 0
+
+                            <small class="text-warning" v-else-if="amountPaid > 0">
+                                Partial payment
                             </small>
-                           
+
+                        </div>
+
+                        <!-- BANK DETAILS -->
+
+                        <div class="row mb-4" v-if="paymentMode == 2">
+
+                            <div class="col-md-6">
+
+                                <label class="text-xs mb-1">
+                                    Bank Name
+                                </label>
+
+                                <input v-model="bankTransferName" required :disabled="balance == 0" class="neu-input"
+                                    type="text" />
+
+                            </div>
+
+                            <div class="col-md-6">
+
+                                <label class="text-xs mb-1">
+                                    Bank Number
+                                </label>
+
+                                <input v-model="bankTransferNo" required :disabled="balance == 0" class="neu-input"
+                                    type="number" />
+
+                            </div>
+
                         </div>
 
 
+                        <!-- CHEQUE DETAILS -->
 
-                        <div v-if="paymentMode == 2" class="form-group p-1">
-                            <label class="text-xs">Bank Name</label>
-                            <input v-model="bankTransferName" required :disabled="balance == 0 ? true : false" type="text"
-                                class="neu-input" />
-                        </div>
-                        <div v-if="paymentMode == 2" class="form-group p-1">
-                            <label class="text-xs">Bank No.</label>
-                            <input v-model="bankTransferNo" required :disabled="balance == 0 ? true : false"
-                                oninput="this.value = Math.abs(this.value)" type="number"
-                                class="neu-input" />
+                        <div class="row mb-4" v-if="paymentMode == 3">
+
+                            <div class="col-md-6">
+
+                                <label class="text-xs mb-1">
+                                    Bank Name
+                                </label>
+
+                                <input v-model="chequeBankName" required :disabled="balance == 0" class="neu-input"
+                                    type="text" />
+
+                            </div>
+
+                            <div class="col-md-6">
+
+                                <label class="text-xs mb-1">
+                                    Cheque Number
+                                </label>
+
+                                <input v-model="chequeNo" required :disabled="balance == 0" class="neu-input"
+                                    type="text" />
+
+                            </div>
+
                         </div>
 
-                        <div v-if="paymentMode == 3" class="form-group p-1">
-                            <label class="text-xs">Bank Name</label>
-                            <input v-model="chequeBankName" required :disabled="balance == 0 ? true : false" type="text"
-                                class="neu-input" />
-                        </div>
-                        <div v-if="paymentMode == 3" class="form-group p-1">
-                            <label class="text-xs">Cheque No.</label>
-                            <!-- <input v-model="chequeNo" required :disabled="balance == 0 ? true : false"
-                                oninput="this.value = Math.abs(this.value)" type="number"
-                                class="neu-input" /> -->
-                            <input v-model="chequeNo" required :disabled="balance == 0 ? true : false"
-                                type="text"
-                                class="neu-input" />
+                        <!-- PAYMENT SUMMARY -->
+
+                        <div class="mb-4">
+
+                            <h6 class="fw-bold mb-3">
+                                <font-awesome-icon icon="fa-solid fa-chart-pie" class="me-2" />
+                                Payment Summary
+                            </h6>
+
+                            <div class="row">
+
+                                <div class="col-md-4 mb-3">
+
+                                    <div class="payment-summary-card">
+
+                                        <small>Amount to Pay</small>
+
+                                        <h5>
+                                            {{ pesoConverter(amountTobePaid) }}
+                                        </h5>
+
+                                    </div>
+
+                                </div>
+
+                                <div class="col-md-4 mb-3">
+
+                                    <div class="payment-summary-card">
+
+                                        <small>Amount Paid</small>
+
+                                        <h5>
+                                            {{ pesoConverter(amountPaid) }}
+                                        </h5>
+
+                                    </div>
+
+                                </div>
+
+                                <div class="col-md-4 mb-3">
+
+                                    <div class="payment-summary-card success">
+
+                                        <small>Remaining Balance</small>
+
+                                        <h5>
+                                            {{ pesoConverter(amountTobePaid - amountPaid) }}
+                                        </h5>
+
+                                    </div>
+
+                                </div>
+
+                            </div>
+
                         </div>
 
-                        <div class="form-group p-1">
-                            <label class="text-xs">Amount to be paid</label>
-                            <input v-model="amountTobePaid" onkeydown="return /[a-z, ]/i.test(event.key)" type="text"
-                                class="neu-input" disabled />
+                        <!-- REMARKS -->
+
+                        <div class="mb-4" v-if="account.by_pass">
+
+                            <label class="text-xs mb-1">
+                                Remarks
+                            </label>
+
+                            <textarea class="neu-input" style="height:180px" v-model="byPassRemarks" minlength="5"
+                                required></textarea>
+
                         </div>
-                        <div class="form-group p-1">
-                            <label class="text-xs">Amount Paid</label>
-                            <input v-model="amountPaid" onkeydown="return /[a-z, ]/i.test(event.key)" type="text"
-                                class="neu-input" disabled />
+
+                        <!-- BUTTON -->
+
+                        <div class="text-center">
+
+                            <button v-if="balance != 0" class="neu-btn neu-green w-100 py-3" :disabled="disabler"
+                                type="submit">
+
+                                <font-awesome-icon icon="fa-solid fa-floppy-disk" class="me-2" />
+
+                                Proceed Payment
+
+                            </button>
+
+                            <p v-if="balance == 0 && account.acr_dateupdated" class="fw-bold text-success fs-5 mb-0">
+
+                                Payment Completed
+
+                                <br>
+
+                                <small>
+                                    {{ account.acr_dateupdated }}
+                                </small>
+
+                            </p>
+
                         </div>
-                        <div class="form-group p-1">
-                            <label class="text-xs">Remaining Balance</label>
-                            <input :value="(amountTobePaid - amountPaid).toFixed(2)" onkeydown="return /[a-z, ]/i.test(event.key)"
-                                type="text" class="neu-input" disabled />
-                        </div>
-                        <div class="form-group p-1" v-if="account.by_pass">
-                            <label class="text-xs">Remarks</label>
-                            <textarea v-model="byPassRemarks" style="height: 200px;" required minlength="5"
-                                type="text" class="neu-input"></textarea>
-                        </div>
-                        <div class="mt-3 d-flex justify-content-center align-content-center">
-                            <button v-if="balance != 0" :disabled="disabler ? true : false" type="submit"
-                                class="neu-btn neu-green p-2">
-                                <font-awesome-icon icon="fa-solid fa-floppy-disk"/> Proceed Payment</button>
-                            <p v-if="balance == 0 && account.acr_dateupdated" class="fw-bold text-success">Payment Completed
-                                ({{
-                                    account.acr_dateupdated }})</p>
-                        </div>
+
                     </form>
                 </div>
-                <div class="col-md-12 col-lg-8">
-                    <div class="p-3 neu-card-inner h-100">
-                        <div class="p-3 mb-3 fw-bold">
-                            Payment History
-                        </div>
-                        <div class="table-responsive border d-flex flex-column justify-content-between p-2" >
-                            <div class="neu-card p-3" style="height:390px; overflow: auto;" >
-                                <table class="neu-table-flat">
-                                    <thead>
-                                        <tr>
-                                            <th style="color:#555555">Paid</th>
-                                            <th style="color:#555555">Amount</th>
-                                            <th style="color:#555555">Balance</th>
-                                            <th style="color:#555555">Mode</th>
-                                            <th style="color:#555555">Remarks</th>
-                                            <th style="color:#555555">Receipt</th>
-                                            <th style="color:#555555">Series</th>
-                                            <th style="color:#555555">Date</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <tr v-if="Object.keys(payment).length" v-for="(py, index) in payment">
-                                            <td class="align-middle">{{ py.acy_payment }}</td>
-                                            <td class="align-middle">{{ py.acy_amount }}</td>
-                                            <td class="align-middle text-danger fw-bold">{{ py.acy_balance }}</td>
-                                            <td class="align-middle">
-                                                <select class="neu-input neu-select" required v-model="py.acy_mode"
-                                                    disabled>
-                                                    <option value="1">Cash</option>
-                                                    <option value="2">Bank</option>
-                                                    <option value="3">Cheque</option>
-                                                </select>
-                                                <input v-if="py.acy_mode == 2" disabled :value="py.acy_transferred_bank"
-                                                    type="text" class="neu-input" />
-                                                <input v-if="py.acy_mode == 2" disabled :value="py.acy_bank_no" type="text"
-                                                    class="neu-input" />
-                                                <input v-if="py.acy_mode == 3" disabled :value="py.acy_cheque_bank" type="text"
-                                                    class="neu-input" />
-                                                <input v-if="py.acy_mode == 3" disabled :value="py.acy_cheque_no" type="text"
-                                                    class="neu-input" />
-                                            </td>
-                                            <td class="align-middle">
-                                                {{ py.acy_remarks }}
-                                            </td>
-                                            <td class="align-middle">
-                                                <select class="neu-input neu-select" v-model="py.acy_receipt" disabled>
-                                                    <option value="1">Provisional</option>
-                                                    <option value="2">Official</option>
-                                                </select>
-                                            </td>
-                                            <td class="align-middle">
-                                                {{ py.acy_series }}
-                                            </td>
-                                            <td class="align-middle">{{ formatDateTime(py.acy_datepaid) }}</td>
-                                        </tr>
-                                        <tr v-if="!checking && !Object.keys(payment).length">
-                                            <td class="p-3 text-center" colspan="8">
-                                                <NeuLoader4/>
-                                                <p class="fw-bold m-0">Nothing here yet!</p>
-                                                <p>No payment has been recorded</p>
-                                            </td>
-                                        </tr>
-                                        <tr v-if="checking && !Object.keys(payment).length">
-                                            <td class="p-3 text-center" colspan="8">
-                                                <div class="m-3">
-                                                    <Loader />
-                                                </div>
-                                            </td>
-                                        </tr>
+                <div class="tab-pane fade" id="history" role="tabpanel" aria-labelledby="history-tab">
+                    <div class="table-responsive d-flex flex-column justify-content-between" >
+                        <div class="neu-card p-3 h-100">
+                            <div class="p-3 row border-0 border-bottom" v-if="Object.keys(payment).length" v-for="(py, index) in payment">
+                                <div class="col-lg-4 col-md-12 mb-lg-0 mb-md-2 d-flex flex-column justify-content-center gap-2 align-items-start">
+                                    <span class="payment-mode-badge"
+                                        :class="{
+                                            'cash': py.acy_mode == 1,
+                                            'bank': py.acy_mode == 2,
+                                            'cheque': py.acy_mode == 3
+                                        }">
 
-                                    </tbody>
-                                </table>
+                                        {{
+                                            py.acy_mode == 1 ? 'Cash' :
+                                            py.acy_mode == 2 ? 'Bank Transfer' :
+                                            py.acy_mode == 3 ? 'Cheque' :
+                                            'Unknown'
+                                        }}
+
+                                    </span>
+                                    <span>
+                                        Date of Payment: <span class="fw-bold">{{ formatDateTime(py.acy_datepaid) }}</span>
+                                    </span>
+                                </div>
+                                <div class="col-lg-4 col-md-12 mb-lg-0 mb-md-2 d-flex flex-column justify-content-center">
+                                    <div v-if="py.acy_mode == 1" class="payment-detail-box">
+                                        <div class="detail-item">
+                                            <font-awesome-icon icon="fa-solid fa-money-bill"></font-awesome-icon>
+                                            <div>
+                                                <small>Cash</small>
+                                                <strong>Counter</strong>
+                                            </div>
+                                        </div>
+
+
+                                        <div class="detail-item">
+                                            <font-awesome-icon icon="fa-solid fa-cash-register"></font-awesome-icon>
+                                            <div>
+                                                <small>Cashier Name</small>
+                                                <strong>{{ py.cashier_name || 'N/A' }}</strong>
+                                            </div>
+                                        </div>
+
+                                    </div>
+
+                                    <div v-if="py.acy_mode == 2" class="payment-detail-box">
+                                        <div class="detail-item">
+                                            <font-awesome-icon icon="fa-solid fa-building-columns"></font-awesome-icon>
+                                            <div>
+                                                <small>Bank</small>
+                                                <strong>{{ py.acy_transferred_bank || 'N/A' }}</strong>
+                                            </div>
+                                        </div>
+
+
+                                        <div class="detail-item">
+                                            <font-awesome-icon icon="fa-solid fa-hashtag"></font-awesome-icon>
+                                            <div>
+                                                <small>Bank No.</small>
+                                                <strong>{{ py.acy_bank_no || 'N/A' }}</strong>
+                                            </div>
+                                        </div>
+
+                                    </div>
+
+
+                                    <div v-if="py.acy_mode == 3" class="payment-detail-box">
+
+                                        <div class="detail-item">
+                                            <font-awesome-icon icon="fa-solid fa-building-columns"></font-awesome-icon>
+                                            <div>
+                                                <small>Cheque Bank</small>
+                                                <strong>{{ py.acy_cheque_bank || 'N/A' }}</strong>
+                                            </div>
+                                        </div>
+
+
+                                        <div class="detail-item">
+                                            <font-awesome-icon icon="fa-solid fa-money-check-dollar"></font-awesome-icon>
+                                            <div>
+                                                <small>Cheque No.</small>
+                                                <strong>{{ py.acy_cheque_no || 'N/A' }}</strong>
+                                            </div>
+                                        </div>
+
+                                    </div>
+                                </div>
+                                <div class="col-lg-4 col-md-12 mb-lg-0 mb-md-2 d-flex flex-column justify-content-center">
+                                    <span>Previous Balance:  <span class="fw-bold">{{ pesoConverter(py.acy_amount) }}</span></span>
+                                    <span>Amount Paid:  -<span class="fw-bold text-danger">{{ pesoConverter(py.acy_payment) }}</span></span>
+                                    <span>Remaining Balance <span class="text-success fw-bold">{{ pesoConverter(py.acy_balance) }}</span></span>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="mt-3 d-flex gap-1 bg-secondary-subtle p-3 justify-content-end align-content-center">
+                            <span class="fw-bold">Total Amount Paid: <span class="text-success">{{ paid
+                            }}</span>
+                            </span>
+                            <span class="fw-bold">Remaining Balance: <span class="text-danger">{{ balance.toFixed(2)
+                            }}</span>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+                <div class="tab-pane fade" id="receipt" role="tabpanel" aria-labelledby="receipt-tab">
+                    <div class="w-100 border d-flex flex-column justify-content-center align-items-center p-4 bg-secondary-subtle rounded-3">
+                        <div class="mb-3 form-group">
+                            <select v-model="generateDefault" class="form-select form-select-sm" :disabled="receiptType==0">
+                                <option value="0" disabled>Select Receipt Type</option>
+                                <option value="1">Default</option>
+                                <option value="2">Generated</option>
+                            </select>
+                            <small v-if="receiptType==0" class="text-red-500">
+                                ⚠️ Select Receipt Type First 
+                            </small>
+                        </div>
+
+                        <div id="printform" class="text-uppercase border"
+                            style="width: 655px; height: 395px; position: relative; overflow: hidden;">
+
+                            <div v-if="generateDefault == 2 && receiptType == 1" style="height: 100%; width: 100%;  font-weight: bold;">
+                                <OfficialReceipt :data="latestPayment" />
                             </div>
                             
-                            <div class="mt-3 d-flex gap-1 bg-secondary-subtle p-3 justify-content-end align-content-center">
-                                <span class="fw-bold">Total Amount Paid: <span class="text-success">{{ paid
-                                }}</span>
+                            <div v-if="generateDefault == 1 && receiptType == 1" style="height: 100%; width: 100%;  font-weight: bold;" class="times ">
+                                <span style="position:absolute;top:100px; left: 65px; font-size:10px;">
+                                    {{ personName }}
                                 </span>
-                                <span class="fw-bold">Remaining Balance: <span class="text-danger">{{ balance.toFixed(2)
-                                }}</span>
+                                <span style="position:absolute;top:100px; left: 500px; font-size:10px;">
+                                    {{ today }}
+                                </span>
+                                <span style="position:absolute;top:115px; left: 50px; font-size:10px;"> 
+                                    <!-- {{
+                                        [
+                                        account.per_curr_home,
+                                        account.currbarangayname,
+                                        account.currcityname,
+                                        account.currprovincename
+                                        ].filter(Boolean).join(', ')
+                                    }} -->
+                                    {{ getAddress(account, demographData) }}
+                                </span>
+                                <span style="position:absolute;top:130px; left: 50px; font-size:10px;"> 
+                                    {{account.per_id}}
+                                </span>
+                                <span style="position:absolute;top:170px; left: 160px; font-size:10px;"> 
+                                    {{account.acf_desc}}
+                                </span>
+                                <span style="position:absolute;top:170px; left: 100px; font-size:10px;"> 
+                                    {{account.acf_price}}
+                                </span>
+                                <span style="position:absolute;top:170px; left: 50px; font-size:10px;"> 
+                                    {{account.acr_qty}}
+                                </span>
+                                <span style="position:absolute;top:170px; left: 590px; font-size:10px;"> 
+                                    {{account.acr_total}}
+                                </span>
+                                <span style="position:absolute;top:280px; left: 590px; font-size:10px;"> 
+                                    {{pesoConverter(amountPaid)}}
+                                </span>
+                                <span style="position:absolute;top:313px; left: 590px; font-size:10px;"> 
+                                    {{pesoConverter(balance)}}
+                                </span>
+                                <span style="position:absolute;top:337px; left: 440px; font-size:10px; width: 200px;"> 
+                                    {{userName}}
+                                </span>
+                            </div> 
+                            <div v-if="generateDefault == 2 && receiptType == 2" style="height: 100%; width: 100%;">
+                                <ProvisionalReceipt :data="latestPayment" />
+                            </div>
+
+                            <div v-if="generateDefault == 1 && receiptType == 2" style="height: 100%; width: 100%;  font-weight: bold;" class="times ">
+                                <span style="position:absolute;top:160px; left: 280px; font-size:10px;">
+                                    {{ personName }}
+                                </span>
+                                <span style="position:absolute;top:181px; left:280px; font-size:10px;">
+                                    {{
+                                        [
+                                        account.per_curr_home,
+                                        account.currbarangayname,
+                                        account.currcityname,
+                                        account.currprovincename
+                                        ].filter(Boolean).join(', ')
+                                    }}
+                                </span>
+
+                                <span v-if="paymentMode == 1" style="position:absolute;top:265px; left:25px; font-size:10px;">
+                                    &#8369; &nbsp;{{ amountPaid }} 
+                                </span>
+                                <span v-if="paymentMode == 1" style="position:absolute;top:225px; left:210px; font-size:10px;">
+                                    &#8369; &nbsp;{{ numberToWords(amountPaid) }} 
+                                </span>
+                                <span v-if="paymentMode == 1" style="position:absolute;top:250px; left:220px; font-size:10px;">
+                                    &#8369; &nbsp;{{ amountPaid }} 
+                                </span>
+
+                                <span v-if="paymentMode ==  2" style="position:absolute;top:300px; left:25px; font-size:10px;">
+                                    ({{ bankTransferName }}) - {{ bankTransferNo }}
+                                </span>
+
+                                <span v-if="paymentMode == 3" style="position:absolute;top:300px; left:25px; font-size:10px;">
+                                    ({{ chequeBankName }}) - {{ chequeNo }}
                                 </span>
                             </div>
+                            
+
                         </div>
                     </div>
                 </div>
             </div>
         </div>
-        <div v-if="!checking" class="w-100 border d-flex flex-column justify-content-center align-items-center p-4 bg-secondary rounded-3">
-            <div class="mb-3 form-group">
-                <select v-model="generateDefault" class="form-select form-select-sm" :disabled="receiptType==0">
-                    <option value="0" disabled>Select Receipt Type</option>
-                    <option value="1">Default</option>
-                    <option value="2">Generated</option>
-                </select>
-                <small v-if="receiptType==0" class="text-red-500">
-                    ⚠️ Select Receipt Type First 
-                </small>
-            </div>
-
-            <div id="printform" class="text-uppercase border"
-                style="width: 655px; height: 395px; position: relative; overflow: hidden;">
-
-                <div v-if="generateDefault == 2 && receiptType == 1" style="height: 100%; width: 100%;  font-weight: bold;">
-                    <OfficialReceipt :data="latestPayment" />
-                </div>
-                
-                <div v-if="generateDefault == 1 && receiptType == 1" style="height: 100%; width: 100%;  font-weight: bold;" class="times ">
-                    <span style="position:absolute;top:100px; left: 65px; font-size:10px;">
-                        {{ personName }}
-                    </span>
-                     <span style="position:absolute;top:100px; left: 500px; font-size:10px;">
-                        {{ today }}
-                    </span>
-                    <span style="position:absolute;top:115px; left: 50px; font-size:10px;"> 
-                        <!-- {{
-                            [
-                            account.per_curr_home,
-                            account.currbarangayname,
-                            account.currcityname,
-                            account.currprovincename
-                            ].filter(Boolean).join(', ')
-                        }} -->
-                        {{ getAddress(account, demographData) }}
-                    </span>
-                    <span style="position:absolute;top:130px; left: 50px; font-size:10px;"> 
-                        {{account.per_id}}
-                    </span>
-                    <span style="position:absolute;top:170px; left: 160px; font-size:10px;"> 
-                        {{account.acf_desc}}
-                    </span>
-                    <span style="position:absolute;top:170px; left: 100px; font-size:10px;"> 
-                        {{account.acf_price}}
-                    </span>
-                    <span style="position:absolute;top:170px; left: 50px; font-size:10px;"> 
-                        {{account.acr_qty}}
-                    </span>
-                    <span style="position:absolute;top:170px; left: 590px; font-size:10px;"> 
-                        {{account.acr_total}}
-                    </span>
-                    <span style="position:absolute;top:280px; left: 590px; font-size:10px;"> 
-                        {{pesoConverter(amountPaid)}}
-                    </span>
-                    <span style="position:absolute;top:313px; left: 590px; font-size:10px;"> 
-                        {{pesoConverter(balance)}}
-                    </span>
-                    <span style="position:absolute;top:337px; left: 440px; font-size:10px; width: 200px;"> 
-                        {{userName}}
-                    </span>
-                </div> 
-                <div v-if="generateDefault == 2 && receiptType == 2" style="height: 100%; width: 100%;">
-                    <ProvisionalReceipt :data="latestPayment" />
-                </div>
-
-                <div v-if="generateDefault == 1 && receiptType == 2" style="height: 100%; width: 100%;  font-weight: bold;" class="times ">
-                    <span style="position:absolute;top:160px; left: 280px; font-size:10px;">
-                        {{ personName }}
-                    </span>
-                    <span style="position:absolute;top:181px; left:280px; font-size:10px;">
-                        {{
-                            [
-                            account.per_curr_home,
-                            account.currbarangayname,
-                            account.currcityname,
-                            account.currprovincename
-                            ].filter(Boolean).join(', ')
-                        }}
-                    </span>
-
-                    <span v-if="paymentMode == 1" style="position:absolute;top:265px; left:25px; font-size:10px;">
-                        &#8369; &nbsp;{{ amountPaid }} 
-                    </span>
-                    <span v-if="paymentMode == 1" style="position:absolute;top:225px; left:210px; font-size:10px;">
-                        &#8369; &nbsp;{{ numberToWords(amountPaid) }} 
-                    </span>
-                    <span v-if="paymentMode == 1" style="position:absolute;top:250px; left:220px; font-size:10px;">
-                        &#8369; &nbsp;{{ amountPaid }} 
-                    </span>
-
-                    <span v-if="paymentMode ==  2" style="position:absolute;top:300px; left:25px; font-size:10px;">
-                        ({{ bankTransferName }}) - {{ bankTransferNo }}
-                    </span>
-
-                    <span v-if="paymentMode == 3" style="position:absolute;top:300px; left:25px; font-size:10px;">
-                        ({{ chequeBankName }}) - {{ chequeNo }}
-                    </span>
-                </div>
-                
-
-            </div>
-            <!-- <div class="p-2">
-                <button v-if="receiptType != 0" @click="generateDefault = !generateDefault" class="btn btn-sm btn-dark">Switch to Default</button>
-            </div> -->
-        </div>
     </div>
-
-    
-<!-- 
-    <div id="printform" >
-        <ProvisionalReceipt v-if="receiptType == 1" :data="latestPayment" />
-        <OfficialReceipt v-if="receiptType == 2" :data="latestPayment" />
-    </div> -->
-
-
-
 </template>
+
+<style scoped>
+.payment-summary-card {
+    background: #edeef7;
+    border-radius: 18px;
+    padding: 18px;
+    text-align: center;
+
+    box-shadow:
+        5px 5px 12px rgba(0, 0, 0, .08),
+        -5px -5px 12px rgba(255, 255, 255, .9);
+}
+
+.payment-summary-card small {
+    color: #777;
+    display: block;
+    margin-bottom: 6px;
+}
+
+.payment-summary-card h5 {
+    margin: 0;
+    font-weight: 700;
+    color: #058657;
+}
+
+.payment-summary-card.success {
+    background: #dff8ed;
+}
+
+.amount-text {
+    font-size: 1.3rem;
+    font-weight: 700;
+    text-align: right;
+}
+
+
+.payment-mode-badge{
+    display:inline-block;
+    padding:6px 12px;
+    border-radius:20px;
+    font-size:.75rem;
+    font-weight:600;
+}
+
+.payment-mode-badge.cash{
+    background:#dff8ed;
+    color:#058657;
+}
+
+.payment-mode-badge.bank{
+    background:#e8f3ff;
+    color:#0d6efd;
+}
+
+.payment-mode-badge.cheque{
+    background:#fff3cd;
+    color:#856404;
+}
+
+.payment-detail-box{
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+    /* margin-top:8px; */
+}
+
+
+.detail-item{
+    display:flex;
+    align-items:center;
+    gap:10px;
+
+    padding:8px 12px;
+
+    border-radius:12px;
+
+    background:#edeef7;
+
+    box-shadow:
+        inset 2px 2px 5px rgba(0,0,0,.08),
+        inset -2px -2px 5px rgba(255,255,255,.8);
+}
+
+
+.detail-item i{
+    width:22px;
+    color:#058657;
+}
+
+
+.detail-item small{
+    display:block;
+    color:#777;
+    font-size:.7rem;
+}
+
+.detail-item strong{
+    display:block;
+    font-size:.8rem;
+    color:#333;
+}
+
+.receipt-badge {
+    display:inline-flex;
+    align-items:center;
+    gap:5px;
+
+    padding:6px 12px;
+
+    border-radius:20px;
+
+    font-size:.75rem;
+    font-weight:700;
+}
+
+
+.receipt-badge.provisional {
+    background:#fff3cd;
+    color:#856404;
+}
+
+
+.receipt-badge.official {
+    background:#dff8ed;
+    color:#058657;
+}
+</style>
