@@ -1215,4 +1215,208 @@ class FinanceController extends Controller
             ];
         }
     }
+
+    public function studentAssessment(Request $request){
+        date_default_timezone_set('Asia/Manila');
+        $date = date('Y-m-d H:i:s');
+
+        DB::beginTransaction();
+
+        try {
+
+            if ($request->input('mode') == 1) {
+
+                switch($request->input('type')){
+                    case 'misc':
+                         $query = DB::table('def_accounts_student')
+                            ->where('soa_id', '=', $request->input('soa_id'))
+                            ->update([
+                                'soa_quantity' => $request->input('soa_quantity'),
+                                'soa_price' => $request->input('soa_price'),
+                                'soa_updatedby' => $request->input('soa_user'),
+                                'soa_dateupdated' => $date,
+                            ]);
+                        break;
+                    case 'others-add':
+                        $query = DB::table('def_accounts_other_charges')
+                            ->where('oth_id','=', $request->input('oth_id'))
+                            ->update([
+                                'oth_value' => $request->input('oth_value'),
+                                'oth_description' => $request->input('oth_description'),
+                                'oth_type' => $request->input('oth_type'),
+                                'oth_personid' => $request->input('oth_personid'),
+                                'oth_acsid' => $request->input('oth_acsid'),
+                                'oth_updatedby' => $request->input('soa_user'),
+                                'oth_dateupdated' => $date,
+                            ]);
+                        break;
+                    case 'deduc-add':
+                         $query = DB::table('def_accounts_student')
+                            ->where('soa_id', '=', $request->input('soa_id'))
+                            ->update([
+                                'soa_desc' => $request->input('soa_desc'),
+                                'soa_price' => $request->input('soa_price'),
+                                'soa_updatedby' => $request->input('soa_user'),
+                                'soa_dateupdated' => $date,
+                            ]);
+                        break;
+                }
+            }else if ($request->input('mode') == 2) {
+                $randomizer = uniqid();
+                $custid = 'custid-' .  $randomizer;
+
+                switch($request->input('type')){
+                    case 'misc-add':
+                        $query = DB::table('def_accounts_student')
+                            ->insert([
+                                'soa_desc' => $request->input('soa_desc'),
+                                'soa_itemid' => $request->input('soa_itemid'),
+                                'soa_price' => $request->input('soa_price'),
+                                'soa_quantity' => $request->input('soa_quantity'),
+                                'soa_personid' => $request->input('soa_personid'),
+                                'soa_enrid' => $request->input('soa_enrid'),
+                                'soa_curriculum' => $request->input('soa_curriculum'),
+                                'soa_quarter' => $request->input('soa_quarter'),
+                                'soa_program' => $request->input('soa_program'),
+                                'soa_course' => $request->input('soa_course'),
+                                'soa_gradelvl' => $request->input('soa_gradelvl'),
+                                'soa_section' => $request->input('soa_section'),
+                                'soa_acsid' => $request->input('soa_acsid'),
+                                'soa_actid' => $request->input('soa_actid'),
+                                'soa_addedby' =>$request->input('soa_user'),
+                                'soa_dateadded' =>$date,
+                            ]);
+                        break;
+                    case 'others-add':
+                        $query = DB::table('def_accounts_other_charges')
+                            ->insert([
+                                'oth_value' => $request->input('oth_value'),
+                                'oth_description' => $request->input('oth_description'),
+                                'oth_type' => $request->input('oth_type'),
+                                'oth_personid' => $request->input('oth_personid'),
+                                'oth_addedby' => $request->input('soa_user'),
+                                'oth_acsid' => $request->input('oth_acsid'),
+                                'oth_dateadded' => $date,
+                            ]);
+                        break;
+                    case 'deduc-add':
+                        $query = DB::table('def_accounts_student')
+                            ->insert([
+                                'soa_desc' => $request->input('soa_desc'),
+                                'soa_price' => $request->input('soa_price'),
+                                'soa_itemid' => null,
+                                'soa_custid' => $custid,
+                                'soa_custype' => 4,
+                                'soa_quantity' => 1,
+                                'soa_personid' => $request->input('soa_personid'),
+                                'soa_enrid' => $request->input('soa_enrid'),
+                                'soa_curriculum' => $request->input('soa_curriculum'),
+                                'soa_quarter' => $request->input('soa_quarter'),
+                                'soa_program' => $request->input('soa_program'),
+                                'soa_course' => $request->input('soa_course'),
+                                'soa_gradelvl' => $request->input('soa_gradelvl'),
+                                'soa_section' => $request->input('soa_section'),
+                                'soa_acsid' => $request->input('soa_acsid'),
+                                'soa_actid' => $request->input('soa_actid'),
+                                'soa_addedby' =>$request->input('soa_user'),
+                                'soa_dateadded' =>$date,
+                            ]);
+                        break;
+
+                    case 'scho-add':
+                        $query = DB::table('def_accounts_scholarship')
+                            ->insert([
+                                'sch_value' => $request->input('sch_value'),
+                                'sch_description' => $request->input('sch_description'),
+                                'sch_type' => $request->input('sch_type'),
+                                'sch_personid' => $request->input('sch_personid'),
+                                'sch_addedby' => $request->input('user_id'),
+                                'sch_acsid' => $request->input('soa_user'),
+                                'sch_enrid' => $request->input('sch_enrid'),
+                                'sch_dateadded' => $date,
+                            ]);
+                        break;    
+                }
+                
+
+            } 
+            
+            else {
+                switch($request->input('type')){
+                    case 'misc-add':
+                        $query = DB::table('def_accounts_student')
+                            ->where('soa_id', '=', $request->input('soa_id'))
+                            ->delete();
+                        break;
+                    case 'others-add':
+                        $query = DB::table('def_accounts_other_charges')
+                            ->where('oth_id', '=', $request->input('oth_id'))
+                            ->delete();
+                        break;
+                    case 'deduc-add':
+                        $query = DB::table('def_accounts_student')
+                            ->where('soa_id', '=', $request->input('soa_id'))
+                            ->delete();
+                        break;
+                    case 'scho-add':
+                        $query = DB::table('def_accounts_scholarship')
+                            ->where('sch_id', '=', $request->input('sch_id'))
+                            ->delete();
+                        break;
+                }
+            }
+
+            DB::commit();
+
+            return [
+                'data' => $request,
+                'status' => 200
+            ];
+
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            // throw $e; // or return an error response
+            return [
+                'data' => 'No Data',
+                'status' => 500,
+                'msg' => $e
+            ];
+        }   
+    }
+
+    public function studentAssessmentSOA(Request $request){
+        date_default_timezone_set('Asia/Manila');
+        $date = date('Y-m-d H:i:s');
+
+        DB::beginTransaction();
+
+        try {
+            DB::commit();
+            
+            $query = DB::table('def_accounts_settlement')
+            ->where('acs_id', '=', $request->input('acs_id'))
+            ->where('acs_enrid', '=', $request->input('acs_enrid'))
+            ->update([
+                'acs_balance' => $request->input('final_bill'),
+                'acs_updatedby' => $request->input('user'),
+                'acs_dateupdated' => $date,
+            ]); 
+
+            return [
+                'data' => $request->all(),
+                'status' => 200
+            ];
+
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            // throw $e; // or return an error response
+            return [
+                'data' => 'No Data',
+                'status' => 500,
+                'msg' => $e
+            ];
+        }   
+    }
+
+    
 }

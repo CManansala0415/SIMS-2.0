@@ -1,9 +1,13 @@
 <script setup>
 import { ref, computed, onMounted, watch } from "vue"
 import AccountingPaymentModal from "../modal/AccountingPaymentModal.vue"
-import { getStudentAccount, getPaymentDetails, getScholarshipDetails, getDemograph, getOtherChargesDetails, getSubjectRate } from "../../Fetchers.js"
+import { getStudentAccount, getPaymentDetails, getScholarshipDetails, getDemograph, getOtherChargesDetails, getSubjectRate, studentAssessment,
+    getAccountsFee,
+    dateFormatterWord, studentAssessmentSOA
+ } from "../../Fetchers.js"
 import { pesoConverter,formatDateTime, pdfGenerator, pdfAutoPrint } from "../../Generators.js"
 import NeuLoader2 from "../loaders/NeuLoader2.vue"
+import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome"
 
 /* ───────────── props ───────────── */
 const props = defineProps({
@@ -27,6 +31,10 @@ const studentPayment = ref([])
 const selectedAcsId = ref("")
 
 const showPaymentModal = ref(false)
+
+const userID = computed(() => {
+    return props.userId
+});
 
 /* ───────────── totals ───────────── */
 const currentDate = new Date();
@@ -63,9 +71,94 @@ const filteredStudentAccount = ref([])
 const filteredStudentSettlement = ref([])
 const totalCharges = ref(0)
 const demograph = ref([])
-/* ───────────── lifecycle ───────────── */
+const fees = ref([])
+const paymentDetails = ref([])
+const amountOld = ref(0)
+const oldBalance = ref(0)
+
+const resetSOAData = () => {
+    totalPayment.value = 0
+    totalLecCost.value = 0
+    totalLabCost.value = 0
+    totalMiscCost.value = 0
+    totalCustomItemCost.value = 0
+    totalFixedDiscount.value = 0
+    totalPercentDiscount.value = 0
+    totalFixedOtherCharges.value = 0
+    totalPercentOtherCharges.value = 0
+    totalDiscount.value = 0
+    grandTotal.value = 0
+    totalTuition.value = 0
+    prelimAmount.value = 0
+    midtermAmount.value = 0
+    preFinalAmount.value = 0
+    finalAmount.value = 0
+    prelimBalanceAmount.value = 0
+    midtermBalanceAmount.value = 0
+    preFinalBalanceAmount.value = 0
+    finalBalanceAmount.value = 0
+    soaStatus.value = false
+
+    filteredItemsMisc.value = []
+    filteredMisc.value = []
+    studentSettlements.value = []
+    scholarshipDetails.value = []
+    otherChargesDetails.value = []
+    studentAccountSubjects.value = []
+    studentAccounts.value = []
+    filteredStudentAccount.value = []
+    filteredStudentSettlement.value = []
+    demograph.value = []
+    fees.value = []
+
+    totalTuionFeeNodeduction.value = 0
+    deductionFromSoa.value = 0
+    totalCharges.value = 0
+
+    selectedAccountHeader.value = ''
+    searchItem.value = ''
+
+    othersDesc.value = ''
+    othersType.value = 1
+    othersValue.value = 0
+    deducDesc.value = ''
+    deducValue.value = 0
+    schoDesc.value = ''
+    schoType.value = ''
+    schoValue.value = 0
+
+}
+
+const assessing = ref(false)
 onMounted(async () => {
     preLoading.value = true
+    await loadData()
+})
+
+const loadData = async ()=>{
+
+    getAccountsFee().then((res)=>{ 
+        fees.value = res.data
+        // fees.value = res.data.map((e)=>{
+        //     return{
+        //         soa_desc : e.acf_desc,
+        //         soa_itemid : e.acf_id,
+        //         soa_price : e.acf_price,
+        //         soa_quantity : 0,
+        //         soa_personid : null,
+        //         soa_enrid : null,
+        //         soa_curriculum : null,
+        //         soa_quarter : null,
+        //         soa_program : null,
+        //         soa_course : null,
+        //         soa_gradelvl : null,
+        //         soa_section : null,
+        //         soa_acsid : null,
+        //         soa_actid : null,
+        //     }
+        // })
+        
+    })
 
     getDemograph().then((res)=>{ // load the address first to maintain time
         demograph.value = res
@@ -90,7 +183,7 @@ onMounted(async () => {
     // console.log(accountRes)
     // console.log(scholarshipRes)
     // console.log(otherChargesDetails.value)
-    console.log(scholarshipDetails.value)
+    // console.log(scholarshipDetails.value)
     
     if (accountRes.student_account.length === 0) {
         Swal.fire({
@@ -114,13 +207,9 @@ onMounted(async () => {
         })
 
         loadAccount()
-        preLoading.value = false
     }
 
-   
-
-    
-})
+}
 
 const groupByAcsIdArray = (rows) => {
     const map = {}
@@ -142,7 +231,7 @@ const subjectsOnly = ref([])
 const miscOnly = ref([])
 const deductionOnly = ref([])
 const loadAccount = async () =>{
-    preLoading.value = true
+    
     let data1 = studentSettlements.value.filter((e)=>{
         if(e.acs_id == selectedAcsId.value){
             return e
@@ -160,10 +249,18 @@ const loadAccount = async () =>{
 
     filteredStudentAccount.value = data2[0].items
 
+    let payData = []
+    payData = await getPaymentDetails(filteredStudentAccount.value[0].soa_acsid, 1) //assign payment values here
+    paymentDetails.value = payData.data
+
     //set data for headers
     selectedAccountHeader.value = filteredStudentAccount.value[0]
+    enrolleeID.value = selectedAccountHeader.value.soa_enrid
     studentAccount.value = filteredStudentAccount.value
     soaStatus.value = studentAccount.value.some(i => i.soa_status === 3)
+
+    amountOld.value = studentSettlements.value[0].acs_amount
+    oldBalance.value = studentSettlements.value[0].acs_balance
 
     //for viewing in tabs
     subjectsOnly.value = studentAccount.value.filter((e)=>{
@@ -179,14 +276,56 @@ const loadAccount = async () =>{
         }
     })
 
+
     deductionOnly.value = studentAccount.value.filter((e)=>{
         if(e.soa_subjid == null && e.soa_custype == 4){
             return e
         }
     })
 
+
+    filteredMisc.value = miscOnly.value
+    filteredOthers.value = otherChargesDetails.value
+
+
+    fees.value = fees.value.map((e) => {
+        return {
+            soa_desc: e.acf_desc,
+            soa_itemid: e.acf_id,
+            soa_price: e.acf_price,
+
+            soa_acsid: miscOnly.value[0].soa_acsid,
+            soa_actid: miscOnly.value[0].soa_actid,
+            soa_course: miscOnly.value[0].soa_course,
+            soa_curriculum: miscOnly.value[0].soa_curriculum,
+            soa_dateenrolled: miscOnly.value[0].soa_dateenrolled,
+            soa_enrid: miscOnly.value[0].soa_enrid,
+            soa_enrolledby: miscOnly.value[0].soa_enrolledby,
+            soa_gradelvl: miscOnly.value[0].soa_gradelvl,
+            soa_headerid: miscOnly.value[0].soa_headerid,
+            soa_personid: miscOnly.value[0].soa_personid,
+            soa_program: miscOnly.value[0].soa_program,
+            soa_quarter: miscOnly.value[0].soa_quarter,
+            soa_section: miscOnly.value[0].soa_section,
+
+            soa_addedby: userID.value,
+            soa_custid: null,
+            soa_custype: null,
+            soa_disc_type: null,
+            soa_lab: null,
+            soa_lab_price: null,
+            soa_lec: null,
+            soa_lec_price: null,
+            soa_quantity: 0,
+            soa_subjcode: null,
+            soa_subjid: null,
+        };
+
+    });
+
+    filteredItemsMisc.value = fees.value
     await recomputeAccountTotals()
-    preLoading.value = false
+    // preLoading.value = false
 }
 
 
@@ -198,6 +337,8 @@ const recomputeAccountTotals = async () => {
     if (!rows.length) return
 
     const payments = await getPaymentDetails(rows[0].soa_acsid, 1)
+ 
+    
     payments.data.forEach(p => {
         totalPayment.value += Number(p.acy_payment || 0)
     })
@@ -303,6 +444,8 @@ const subtractPayments = () => {
     midtermBalanceAmount.value = midterm_change
     preFinalBalanceAmount.value = prefinal_change
     finalBalanceAmount.value = final_change
+
+    preLoading.value = false
 }
 
 
@@ -318,8 +461,25 @@ const resetTotals = () => {
     totalPercentDiscount.value = 0
     totalDiscount.value = 0
     grandTotal.value = 0
+    totalTuionFeeNodeduction.value = 0
+    totalCharges.value = 0
+    totalTuition.value = 0
+    prelimAmount.value = 0
+    midtermAmount.value = 0
+    preFinalAmount.value = 0
+    finalAmount.value = 0
+    deductionFromSoa.value = 0
+
+    // grandTotalMisc.value = 0
+    // grandTotalOtherCharges.value = 0
+    // grandTotalDeduction.value = 0
+    // grandTotalScholarship.value = 0
+    // grandTotalScholarshipPercent.value = 0
+
+
 }
 
+const enrolleeID = ref('')
 const settlement = (mode) => {
     studentPayment.value = []
     let x = {
@@ -335,7 +495,7 @@ const settlement = (mode) => {
         by_pass: mode,
         ...personDetails.value
     }
-
+    
     studentPayment.value = x
     // console.log(selectedAccountHeader.value)
     // console.log(studentPayment.value)
@@ -447,14 +607,16 @@ const grandTotalSubj = computed(() => {
     return Object.values(subjectsOnly.value).reduce((total, c) => {
         return total +
             (((c.soa_lec_price || 0) * (c.soa_lec || 0)) +
-            ((c.soa_lab_price || 0) * (c.soa_lab || 0)));
+            (getTotalLab(c.soa_lab, c.soa_lab_price ,c.subj_extra)));
     }, 0);
 });
 
 const grandTotalMisc = computed(() => {
-    return Object.values(miscOnly.value).reduce((total, c) => {
-        return total + ((c.soa_price || 0) * (c.soa_quantity || 0));
-    }, 0);
+    return Object.values(miscOnly.value)
+        .filter(c => !c.soa_custid)
+        .reduce((total, c) => {
+            return total + ((Number(c.soa_price) || 0) * (Number(c.soa_quantity) || 0));
+        }, 0);
 });
 
 const grandTotalOtherCharges = computed(() => {
@@ -470,10 +632,368 @@ const grandTotalDeduction = computed(() => {
 });
 
 const grandTotalScholarship = computed(() => {
-    return Object.values(scholarshipDetails.value).reduce((total, s) => {
-        return total + (Number(s.sch_total) || 0);
+    return scholarshipDetails.value.reduce((total, s) => {
+        if (s.sch_type == 2) {
+            return total + (Number(s.sch_total) || 0);
+        }
+        return total;
     }, 0);
 });
+
+const grandTotalScholarshipPercent = computed(() => {
+    return scholarshipDetails.value.reduce((total, s) => {
+        if (s.sch_type == 1) {
+            return total + ((Number(s.sch_value) || 0) / 100);
+        }
+        return total;
+    }, 0);
+});
+
+const savingUpdate = ref(false)
+const showAddItems = ref(false)
+const showAddOthers = ref(false)
+
+const updateStatement = (data, mode, type) => {
+    let x = {};
+    // let y = {};
+
+    switch(type){
+        case 'misc':
+            showAddItems.value = !showAddItems.value
+            filteredItemsMisc.value = miscOnly.value
+            filteredMisc.value = miscOnly.value
+            searchItem.value = ''
+            return;
+            // break;
+
+        case 'misc-add':
+            if(mode == 1 || mode == 2){
+                if (data.soa_quantity <= 0 || data.soa_quantity > 99) {
+                    Swal.fire({
+                        icon: "warning",
+                        title: "Invalid Quantity",
+                        text: "Quantity must be between 1 and 99.",
+                    });
+                    return;
+                }
+                if (data.soa_price <= 0 || data.soa_price > 999999) {
+
+                    Swal.fire({
+                        icon: "warning",
+                        title: "Invalid Line Total",
+                        text: "Line total must be between ₱1.00 and ₱999,999.00.",
+                    });
+                    return;
+                }
+
+                if(mode == 2){ // sa add lang mag check if duplicate
+                    let y = miscOnly.value.find((e) => {
+                        return e.soa_itemid == data.soa_itemid;
+                    });
+
+                    if (y) {
+                        Swal.fire({
+                            icon: "info",
+                            title: "Duplicate Item",
+                            text: "Can't add this item because it is already added on the charges.",
+                        });
+                        return;
+                    }
+                }
+            }
+            break;
+        case 'others-add':
+
+            if(mode == 2){ // 1 is update
+                if (!othersType.value) {
+                    Swal.fire({
+                        icon: "warning",
+                        title: "Please Select Type",
+                        text: "Fixed or Exact Amount",
+                    });
+                    return;
+                }
+                if (othersDesc.value <= 0 || othersDesc.value > 999999) {
+
+                    Swal.fire({
+                        icon: "warning",
+                        title: "Empty Description",
+                        text: "A valid and comprehensible decription is required",
+                    });
+                    return;
+                }
+
+                if (othersValue.value <= 0 || othersValue.value > 999999) {
+
+                    Swal.fire({
+                        icon: "warning",
+                        title: "Invalid Line Total",
+                        text: "Must be a valid nmeric value",
+                    });
+                    return;
+                }
+                data = {
+                    oth_description: othersDesc.value,
+                    oth_type: othersType.value,
+                    oth_value: othersValue.value,
+                    oth_acsid: miscOnly.value[0].soa_acsid,
+                    oth_enrid: miscOnly.value[0].soa_enrid,
+                    oth_personid: miscOnly.value[0].soa_personid
+                }
+            }
+            break;
+
+        case 'deduc-add':
+            if(mode == 2){
+                if (!deducDesc.value) {
+
+                    Swal.fire({
+                        icon: "warning",
+                        title: "Empty Description",
+                        text: "A valid and comprehensible decription is required",
+                    });
+                    return;
+                }
+
+                if (deducValue.value <= 0 || deducValue.value > 999999) {
+
+                    Swal.fire({
+                        icon: "warning",
+                        title: "Invalid Line Total",
+                        text: "Must be a valid nmeric value",
+                    });
+                    return;
+                }
+
+                // if add dun lang need
+                    data = { //kaya subjects only kasi matic na meron yan data kahit isa lang
+                        soa_desc: deducDesc.value,
+                        soa_price: deducValue.value,
+                        soa_acsid: subjectsOnly.value[0].soa_acsid,
+                        soa_actid: subjectsOnly.value[0].soa_actid,
+                        soa_course: subjectsOnly.value[0].soa_course,
+                        soa_curriculum: subjectsOnly.value[0].soa_curriculum,
+                        soa_dateenrolled: subjectsOnly.value[0].soa_dateenrolled,
+                        soa_enrid: subjectsOnly.value[0].soa_enrid,
+                        soa_enrolledby: subjectsOnly.value[0].soa_enrolledby,
+                        soa_gradelvl: subjectsOnly.value[0].soa_gradelvl,
+                        soa_headerid: subjectsOnly.value[0].soa_headerid,
+                        soa_personid: subjectsOnly.value[0].soa_personid,
+                        soa_program: subjectsOnly.value[0].soa_program,
+                        soa_quarter: subjectsOnly.value[0].soa_quarter,
+                        soa_section: subjectsOnly.value[0].soa_section,
+                }
+            }
+                
+            break;
+
+            case 'scho-add':
+
+            if(mode == 2){ // 1 is update 2 add new
+                if (!schoType.value) {
+                    Swal.fire({
+                        icon: "warning",
+                        title: "Please Select Type",
+                        text: "Fixed or Exact Amount",
+                    });
+                    return;
+                }
+                if (!schoDesc.value) {
+
+                    Swal.fire({
+                        icon: "warning",
+                        title: "Empty Description",
+                        text: "A valid and comprehensible decription is required",
+                    });
+                    return;
+                }
+
+                if (schoValue.value <= 0 || schoValue.value > 999999) {
+
+                    Swal.fire({
+                        icon: "warning",
+                        title: "Invalid Line Total",
+                        text: "Must be a valid nmeric value",
+                    });
+                    return;
+                }
+                data = {
+                    sch_description: schoDesc.value,
+                    sch_type: schoType.value,
+                    sch_value: schoValue.value,
+                    sch_acsid: subjectsOnly.value[0].soa_acsid,
+                    sch_enrid: subjectsOnly.value[0].soa_enrid,
+                    sch_personid: subjectsOnly.value[0].soa_personid
+                }
+            }
+            break;
+       
+        
+    }
+
+    
+    x = {
+        ...data,
+        soa_user:userID.value,
+        mode:mode,
+        type:type
+    };
+
+    saveAssess(x)
+};
+
+const saveAssess = (data) =>{
+    Swal.fire({
+        title: 'Save Changes?',
+        text: 'Are you sure you want to update this record? this action is irreversible',
+        icon: "warning",
+        showCancelButton: true,
+        confirmButtonColor: "#3085d6",
+        cancelButtonColor: "#d33",
+        confirmButtonText: "Yes, proceed!",
+    }).then(async (result) => {
+        if (result.isConfirmed) {
+            Swal.fire({
+                title: "Saving Updates",
+                text: "Please wait while we check all necessary details.",
+                allowOutsideClick: false,
+                didOpen: () => {
+                    Swal.showLoading();
+                }
+            });
+            studentAssessment(data).then((res)=>{
+                if (res.status == 200) {
+                    Swal.fire({
+                        title: "Update Successful",
+                        text: "Changes applied, refreshing the page",
+                        icon: "success"
+                    }).then(()=>{
+                        Swal.close();
+                        savingUpdate.value = false
+                    });
+
+                    assessSOA()
+
+                } else {
+                    Swal.fire({
+                        title: "Update Failed",
+                        text: "Unknown error occured, try again later",
+                        icon: "error"
+                    }).then(()=>{
+                        Swal.close();
+                        savingUpdate.value = false
+                        
+                    });
+                }
+                
+                showAddItems.value = false
+                resetSOAData()
+                loadData()
+            })
+        }
+    })
+}
+
+const tabMode = ref(0)
+const searchItem = ref('')
+const filteredItemsMisc = ref([])
+const filteredMisc = ref([])
+const filteredOthers = ref([])
+
+const othersDesc = ref('')
+const othersType = ref(1)
+const othersValue = ref(0)
+
+const deducDesc = ref('')
+// const deducType = ref(4)
+const deducValue = ref(0)
+
+const schoDesc = ref('')
+const schoType = ref('')
+const schoValue = ref(0)
+
+const filterItems = () =>{
+
+    switch(tabMode.value){
+
+        //subjects
+        case 1:
+        break;
+
+        //misc
+        case 2:
+            if(showAddItems.value){
+                filteredItemsMisc.value = fees.value.filter((e)=>{
+                    if(e.soa_desc.toUpperCase().includes(searchItem.value.toUpperCase())){
+                        return{
+                            ...e
+                        }
+                    }
+                })
+            }else{
+                filteredMisc.value = miscOnly.value.filter((e)=>{
+                    if(e.soa_desc.toUpperCase().includes(searchItem.value.toUpperCase())){
+                        return{
+                            ...e
+                        }
+                    }
+                })
+            }
+        break;
+
+        //others
+        case 3:
+            filteredOthers.value = otherChargesDetails.value.filter((e)=>{
+                if(e.oth_description.toUpperCase().includes(searchItem.value.toUpperCase())){
+                    return{
+                        ...e
+                    }
+                }
+            })
+        break;
+        
+        //deductions
+        case 4:
+        break;
+        
+        //scholarship
+        case 5:
+        break;
+    }
+    
+}
+
+const assessSOA = async () =>{
+    assessing.value = true
+    await loadData().then(()=>{
+        var rounded_bill = Math.round(grandTotal.value * 100) / 100;
+
+        var data = {
+            final_bill :  rounded_bill,
+            acs_id: selectedAcsId.value,
+            acs_enrid: enrolleeID.value,
+            user: userID.value
+        }
+
+        studentAssessmentSOA(data).then((res)=>{
+            assessing.value = false
+            console.log(res.data)
+        })
+    })
+   
+}
+
+const getTotalLab = (lab, price, unit) => {
+    let total_lab = 0;
+
+    if (unit == 1 || unit == 2 || unit == 3) {
+        total_lab = Number(lab) || 0;
+    } else {
+        total_lab = (Number(lab) || 0) * 3;
+    }
+
+    return total_lab * (Number(price) || 0);
+};
 
 </script>
 
@@ -528,7 +1048,7 @@ const grandTotalScholarship = computed(() => {
 
                                             <div class="d-flex justify-content-end">
                                                 <!-- Add Payment button only in mode 2 -->
-                                                <button v-if="modeID === 1 && !showPaymentModal" type="button" @click="settlement(true)"
+                                                <button v-if="modeID === 1 && !showPaymentModal && !assessing" type="button" @click="settlement(true)"
                                                     class="neu-btn neu-blue p-3">
                                                     <font-awesome-icon icon="fa-solid fa-cash-register"/> Add By Pass Payment
                                                 </button>
@@ -559,7 +1079,7 @@ const grandTotalScholarship = computed(() => {
                 <div class="mt-2">
                     <div class="row w-100">
                         <div class="col-lg-3 col-md-12 mb-md-3" style="height: 700px;">
-                            <div class="neu-card p-3 h-100">
+                            <div class=" p-3 h-100">
 
                                 <!-- PROFILE IMAGE -->
                                 <div class="text-center mb-3">
@@ -655,663 +1175,994 @@ const grandTotalScholarship = computed(() => {
                                         </div>
                                     </div>
 
+                                    <div class="mt-3">
+                                        <button class="neu-btn neu-green p-2" @click="assessSOA()" v-if="!assessing">
+                                            <font-awesome-icon icon="fa-solid fa-wrench"/> Final Assessment
+                                        </button>
+                                        <p class="fw-bold" v-else>Assesing...</p>
+                                    </div>
+
                                 </div>
 
                             </div>
                         </div>
                         <div class="col-lg-9 col-md-12"  v-if="!showPaymentModal">
-                            <div class="d-flex flex-column w-100 p-3 neu-card-inner" style="height: 700px;">
-                                <div class="overflow-auto">
+                            <div class="d-flex flex-column w-100 p-3 neu-card-inner" v-if="!assessing">
+                                <div>
                                     <ul class="nav nav-tabs" id="myTab" role="tablist">
-                                        <li class="nav-item" role="presentation">
+                                        <li class="nav-item" role="presentation" @click="tabMode = 1">
                                             <button class="nav-link active" id="subjects-tab" data-bs-toggle="tab" data-bs-target="#subjects" type="button" role="tab" aria-controls="subjects" aria-selected="true">Subjects</button>
                                         </li>
-                                        <li class="nav-item" role="presentation">
+                                        <li class="nav-item" role="presentation" @click="tabMode = 2">
                                             <button class="nav-link" id="misc-tab" data-bs-toggle="tab" data-bs-target="#misc" type="button" role="tab" aria-controls="misc" aria-selected="false">Miscellaneous</button>
                                         </li>
-                                        <li class="nav-item" role="presentation">
+                                        <li class="nav-item" role="presentation" @click="tabMode = 3">
                                             <button class="nav-link" id="others-tab" data-bs-toggle="tab" data-bs-target="#others" type="button" role="tab" aria-controls="others" aria-selected="false">Other Charges</button>
                                         </li>
-                                        <li class="nav-item" role="presentation">
+                                        <li class="nav-item" role="presentation" @click="tabMode = 4">
                                             <button class="nav-link" id="deduc-tab" data-bs-toggle="tab" data-bs-target="#deduc" type="button" role="tab" aria-controls="deduc" aria-selected="false">Deductions</button>
                                         </li>
-                                        <li class="nav-item" role="presentation">
+                                        <li class="nav-item" role="presentation" @click="tabMode = 5">
                                             <button class="nav-link" id="scho-tab" data-bs-toggle="tab" data-bs-target="#scho" type="button" role="tab" aria-controls="scho" aria-selected="false">Scholarships</button>
                                         </li>
-                                        <li class="nav-item" role="presentation">
+                                        <li class="nav-item" role="presentation" @click="tabMode = 0">
                                             <button class="nav-link" id="sum-tab" data-bs-toggle="tab" data-bs-target="#sum" type="button" role="tab" aria-controls="sum" aria-selected="false">Total Summary</button>
                                         </li>
-                                        <li class="nav-item" role="presentation">
+                                        <li class="nav-item" role="presentation" @click="tabMode = 0">
                                             <button class="nav-link" id="permit-tab" data-bs-toggle="tab" data-bs-target="#permit" type="button" role="tab" aria-controls="permit" aria-selected="false">Permit / Terms</button>
+                                        </li>
+                                        <li class="nav-item" role="presentation" @click="tabMode = 0">
+                                            <button class="nav-link" id="pay-tab" data-bs-toggle="tab" data-bs-target="#pay" type="button" role="tab" aria-controls="pay" aria-selected="false">Payment History</button>
                                         </li>
                                     </ul>
                                     <div class="tab-content" id="myTabContent">
                                         <div class="tab-pane fade show active" id="subjects" role="tabpanel" aria-labelledby="subjects-tab">
-                                            <table class="soa-summary-table">
-                                                <thead class="table-light">
-                                                    <tr>
-                                                        <th>Description</th>
-                                                        <th class="text-end">Lec</th>
-                                                        <th class="text-end">Lab</th>
-                                                        <th class="text-end">Units</th>
-                                                        <th class="text-end text-muted">Lec Rate</th>
-                                                        <th class="text-end text-muted">Lab Rate</th>
-                                                        <th class="text-end">Line Total</th>
-                                                        <th class="text-end fw-bold">Amount (₱)</th>
-                                                    </tr>
-                                                </thead>
+                                            <div class="overflow-auto"  style="height: 700px;">
+                                                <table class="soa-summary-table">
+                                                    <thead class="table-light">
+                                                        <tr>
+                                                            <th>Description</th>
+                                                            <th class="text-end">Lec</th>
+                                                            <th class="text-end">Lab</th>
+                                                            <th class="text-end">Units</th>
+                                                            <th class="text-end text-muted">Lec Rate</th>
+                                                            <th class="text-end text-muted">Lab Rate</th>
+                                                            <th class="text-end fw-bold">Amount (₱)</th>
+                                                            <!-- <th class="text-end fw-bold">Action</th> -->
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        <tr v-if="!Object.keys(subjectsOnly).length && !preLoading">
+                                                            <td colspan="8" class="text-center text-danger fw-bold py-4">
+                                                                No Billing Items Found
+                                                            </td>
+                                                        </tr>
 
-                                                <tbody>
-                                                    <tr v-if="!Object.keys(subjectsOnly).length && !preLoading">
-                                                        <td colspan="10" class="text-center text-danger fw-bold py-4">
-                                                            No Billing Items Found
-                                                        </td>
-                                                    </tr>
+                                                        <tr v-if="Object.keys(subjectsOnly).length && !preLoading"
+                                                            v-for="(c, index) in subjectsOnly" :key="index">
 
-                                                    <tr v-if="Object.keys(subjectsOnly).length && !preLoading"
-                                                        v-for="(c, index) in subjectsOnly" :key="index">
+                                                            <td class="text-start">
+                                                                <span class="fst-italic">{{ c.soa_desc }}</span>
+                                                                <span class="fw-bold"> ({{ c.subj_code
+                                                                }})</span>
+                                                            </td>
 
-                                                        <td class="text-start">
-                                                            <span class="fst-italic">{{ c.soa_desc }}</span>
-                                                            <span class="fw-bold"> ({{ c.subj_code
-                                                            }})</span>
-                                                        </td>
+                                                            <td class="text-end">{{ c.soa_lec || '-' }}</td>
+                                                            <td class="text-end">{{ c.soa_lab || '-' }}</td>
 
-                                                        <td class="text-end">{{ c.soa_lec || '-' }}</td>
-                                                        <td class="text-end">{{ c.soa_lab || '-' }}</td>
+                                                            <td class="text-end">
+                                                                <span>
+                                                                    {{ (c.soa_lec || 0) + (c.soa_lab || 0) }}
+                                                                </span>
+                                                            </td>
 
-                                                        <td class="text-end">
-                                                            <span>
-                                                                {{ (c.soa_lec || 0) + (c.soa_lab || 0) }}
-                                                            </span>
-                                                        </td>
-
-                                                        <td class="text-end text-muted">{{ c.soa_lec_price || 0 }}</td>
-                                                        <td class="text-end text-muted">{{ c.soa_lab_price || 0 }}</td>
-                                                        <td class="text-end">
-                                                            <span >
-                                                                {{ (c.soa_lec_price || 0) + (c.soa_lab_price || 0) }}
-                                                            </span>
-                                                        </td>
-
-                                                        <td class="text-end fw-bold">
-                                                            <span>
-                                                                {{ pesoConverter(
-                                                                    ((c.soa_lec_price || 0) * (c.soa_lec || 0)) +
-                                                                    ((c.soa_lab_price || 0) * (c.soa_lab || 0))
-                                                                ) }}
-                                                            </span>
-                                                        </td>
-                                                    </tr>
-                                                    <tr>
-                                                        <td class="fw-bold">Grand Total</td>
-                                                        <td class="text-end fw-bold text-success" colspan="7">{{ pesoConverter(grandTotalSubj) }}</td>
-                                                    </tr>
-                                                </tbody>
-
-                                            </table>
+                                                            <td class="text-end text-muted">{{ c.soa_lec_price || 0 }}</td>
+                                                            <td class="text-end text-muted">{{ c.soa_lab_price || 0 }}</td>
+                                                            <td class="text-end">
+                                                                <span class="fw-bold">
+                                                                    {{ pesoConverter((c.soa_lec * c.soa_lec_price || 0) + ( getTotalLab(c.soa_lab, c.soa_lab_price, 
+                                                                    c.subj_extra) || 0)) }}
+                                                                </span>
+                                                            </td>
+                                                            <!-- <td class="text-end fw-bold">
+                                                                <button class="neu-btn neu-red" @click="updateStatement(c, 2)" v-if="!savingUpdate">
+                                                                    <font-awesome-icon icon="fa-solid fa-trash"  />
+                                                                </button>
+                                                                <p v-else>Saving...</p>
+                                                            </td> -->
+                                                        </tr>
+                                                        <tr>
+                                                            <td class="fw-bold">Grand Total</td>
+                                                            <td class="text-end fw-bold text-success" colspan="7">{{ pesoConverter(grandTotalSubj) }}</td>
+                                                        </tr>
+                                                    </tbody>
+                                                </table>
+                                            </div>
                                         </div>
                                         <div class="tab-pane fade" id="misc" role="tabpanel" aria-labelledby="misc-tab">
-                                            <table class="soa-summary-table">
-                                                <thead class="table-light">
-                                                    <tr>
-                                                        <th>Description</th>
-                                                        <th class="text-end">Qty</th>
-                                                        <th class="text-end">Line Total</th>
-                                                        <th class="text-end fw-bold">Amount (₱)</th>
-                                                    </tr>
-                                                </thead>
+                                            <div class="overflow-auto" style="height: 700px;">
+                                                <table class="soa-summary-table">
+                                                    <thead class="table-light">
+                                                        <tr>
+                                                            <th colspan="1">Add Item</th>
+                                                            <th colspan="4">
+                                                                <div class="d-flex gap-2 w-100 align-items-center justify-content-end">
+                                                                    <input class="neu-input" v-model="searchItem" @keyup="filterItems()" placeholder="Type here to search..."/>
+                                                                    <button class="neu-btn neu-blue p-2" @click="updateStatement(c, 1, 'misc')" v-if="!savingUpdate" style="width:150px;">
+                                                                        <span v-if="!showAddItems"><font-awesome-icon  icon="fa-solid fa-plus"/> Add</span>
+                                                                        <span v-else><font-awesome-icon icon="fa-solid fa-rotate-left"/> Return</span>
+                                                                    </button>
+                                                                </div>
+                                                            </th>
+                                                        </tr>
+                                                        <tr>
+                                                            <th>Description</th>
+                                                            <th style="width:150px" class="text-center">Qty</th>
+                                                            <th style="width:150px" class="text-center">Line Total</th>
+                                                            <th class="text-center fw-bold">Amount (₱)</th>
+                                                            <th class="text-center fw-bold text-start">Action</th>
+                                                        </tr>
+                                                    </thead>
 
-                                                <tbody>
-                                                    <tr v-if="!Object.keys(miscOnly).length && !preLoading">
-                                                        <td colspan="10" class="text-center text-danger fw-bold py-4">
-                                                            No Billing Items Found
-                                                        </td>
-                                                    </tr>
+                                                    <tbody v-if="!showAddItems">
+                                                        <tr v-if="!Object.keys(filteredMisc).length && !preLoading">
+                                                            <td colspan="10" class="text-center text-danger fw-bold py-4">
+                                                                No Billing Items Found
+                                                            </td>
+                                                        </tr>
 
-                                                    <tr v-if="Object.keys(miscOnly).length && !preLoading"
-                                                        v-for="(c, index) in miscOnly" :key="index">
+                                                        <tr v-if="Object.keys(filteredMisc).length && !preLoading"
+                                                            v-for="(c, index) in filteredMisc" :key="index">
 
-                                                        <td class="text-start">
-                                                            <span class="fst-italic">{{ c.soa_desc }}</span>
-                                                        </td>
+                                                            <td class="text-start">
+                                                                <span class="fst-italic">{{ c.soa_desc }}</span>
+                                                            </td>
 
-                                                        <td class="text-end">{{ c.soa_quantity || '-' }}</td>
+                                                            <td class="text-center">
+                                                                <input class="neu-input w-100" type="number" v-model.number="c.soa_quantity"/>
+                                                            </td>
 
-                                                        <td class="text-end">
-                                                            <span>
-                                                                {{ pesoConverter(c.soa_price) }}
-                                                            </span>
-                                                        </td>
+                                                            <td class="text-center">
+                                                                <input class="neu-input w-100" type="number" v-model.number="c.soa_price"/>
+                                                            </td>
 
-                                                        <td class="text-end fw-bold">
-                                                            <span>
-                                                                {{ pesoConverter(c.soa_price * c.soa_quantity) }}
-                                                            </span>
-                                                        </td>
-                                                    </tr>
-                                                    <tr>
-                                                        <td class="fw-bold">Grand Total</td>
-                                                        <td class="text-end fw-bold text-success" colspan="3">{{ pesoConverter(grandTotalMisc) }}</td>
-                                                    </tr>
-                                                </tbody>
-                                            </table>
+                                                            <td class="text-center fw-bold">
+                                                                <span>
+                                                                    {{ pesoConverter(c.soa_price * c.soa_quantity) }}
+                                                                </span>
+                                                            </td>
+                                                            <td class="text-center fw-bold">
+                                                                <div class="d-flex gap-1 w-100" v-if="!savingUpdate">
+                                                                    <button class="neu-btn neu-red w-100" @click="updateStatement(c, 3, 'misc-add')">
+                                                                        <font-awesome-icon icon="fa-solid fa-trash"  />
+                                                                    </button>
+                                                                    <!-- <button class="neu-btn neu-green w-100" @click="updateStatement(c, 1, 'misc-add')">
+                                                                        <font-awesome-icon icon="fa-solid fa-save"  />
+                                                                    </button> -->
+                                                                </div>
+                                                                <p v-else>Saving...</p>
+                                                            </td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td class="fw-bold">Grand Total</td>
+                                                            <td class="text-end fw-bold text-success" colspan="4">{{ pesoConverter(grandTotalMisc) }}</td>
+                                                        </tr>
+                                                    </tbody>
+                                                    <tbody v-if="showAddItems">
+                                                        <tr v-if="!Object.keys(filteredItemsMisc).length && !preLoading">
+                                                            <td colspan="10" class="text-center text-danger fw-bold py-4">
+                                                                No Billing Items Found
+                                                            </td>
+                                                        </tr>
+
+                                                        <tr v-if="Object.keys(filteredItemsMisc).length && !preLoading"
+                                                            v-for="(c, index) in filteredItemsMisc" :key="index">
+
+                                                            <td class="text-start">
+                                                                <span class="fst-italic">{{ c.soa_desc }}</span>
+                                                            </td>
+
+                                                            <td class="text-center">
+                                                                <input class="neu-input w-100" type="number" v-model.number="c.soa_quantity"/>
+                                                            </td>
+
+                                                            <td class="text-center">
+                                                                <input class="neu-input w-100" type="number" v-model.number="c.soa_price"/>
+                                                            </td>
+
+                                                            <td class="text-center fw-bold">
+                                                                <span>
+                                                                    {{ pesoConverter(c.soa_price * c.soa_quantity) }}
+                                                                </span>
+                                                            </td>
+                                                            <td class="text-center fw-bold">
+                                                                <div class="d-flex gap-1 w-100" v-if="!savingUpdate" width="120px">
+                                                                    <button class="neu-btn neu-green w-100" @click="updateStatement(c, 2, 'misc-add')">
+                                                                        <font-awesome-icon icon="fa-solid fa-add"  />
+                                                                    </button>
+                                                                </div>
+                                                                <p v-else>Saving...</p>
+                                                            </td>
+                                                        </tr>
+                                                    </tbody>
+                                                </table>
+                                            </div>
                                         </div>
                                         <div class="tab-pane fade" id="others" role="tabpanel" aria-labelledby="others-tab">
-                                            <table class="soa-summary-table">
-                                                <thead class="table-light">
-                                                    <tr>
-                                                        <th>Description</th>
-                                                        <th class="text-end">Type</th>
-                                                        <th class="text-end fw-bold">Amount (₱)</th>
-                                                        <th class="text-end">Date Added</th>
-                                                        <th class="text-end">Added By</th>
-                                                    </tr>
-                                                </thead>
+                                            <div class="overflow-auto" style="height: 700px;">
+                                                <table class="soa-summary-table">
+                                                    <thead class="table-light">
+                                                        
+                                                        <tr class="bg-secondary-subtle">
+                                                            <th>Add Charge</th>
+                                                            <th width="300px">
+                                                                <input class="neu-input w-100" type="text" v-model="othersDesc"/>
+                                                            </th>
+                                                            <th width="300px">
+                                                                <div class="d-flex flex-column gap-2">
+                                                                    <!-- <select class="neu-input neu-select" v-model="othersType">
+                                                                        <option disabled value="">Select Type</option>
+                                                                        <option value="1">Fixed Amount</option>
+                                                                        <option value="2">Percentage</option>
+                                                                    </select> -->
+                                                                    <input class="neu-input w-100" type="number" v-model="othersValue"/>
+                                                                </div>
+                                                                
+                                                            </th>
+                                                            <th>
+                                                                <div class="d-flex gap-2 w-100 align-items-center justify-content-end">
+                                                                    <button class="neu-btn neu-blue p-2" @click="updateStatement(null, 2, 'others-add')" v-if="!savingUpdate" style="width:150px;">
+                                                                        <span><font-awesome-icon  icon="fa-solid fa-plus"/> Add</span>
+                                                                    </button>
+                                                                </div>
+                                                            </th>
+                                                        </tr>
+                                                        <tr>
+                                                            <th colspan="1">Search Charge</th>
+                                                            <th colspan="3">
+                                                                <div class="d-flex gap-2 w-100 align-items-center justify-content-end">
+                                                                    <input class="neu-input" v-model="searchItem" @keyup="filterItems()" placeholder="Type here to search..."/>
+                                                                </div>
+                                                            </th>
+                                                        </tr>
+                                                        <tr>
+                                                            <th>Description</th>
+                                                            <th class="text-center fw-bold">Type / Amount (₱)</th>
+                                                            <th class="text-center">Date Added / Added By</th>
+                                                            <th class="text-center">Actions</th>
+                                                        </tr>
+                                                    </thead>
 
-                                                <tbody>
-                                                    <tr v-if="!Object.keys(otherChargesDetails).length && !preLoading">
-                                                        <td colspan="10" class="text-center text-danger fw-bold py-4">
-                                                            No Billing Items Found
-                                                        </td>
-                                                    </tr>
+                                                    <tbody>
+                                                        <tr v-if="!Object.keys(filteredOthers).length && !preLoading">
+                                                            <td colspan="10" class="text-center text-danger fw-bold py-4">
+                                                                No Billing Items Found
+                                                            </td>
+                                                        </tr>
 
-                                                    <tr v-if="Object.keys(otherChargesDetails).length && !preLoading"
-                                                        v-for="(o, index) in otherChargesDetails" :key="index">
+                                                        <tr v-if="Object.keys(filteredOthers).length && !preLoading"
+                                                            v-for="(o, index) in filteredOthers" :key="index">
 
-                                                        <td class="text-start">
-                                                            <span class="fst-italic">{{ o.oth_description }}</span>
-                                                        </td>
-                                                        <td class="text-end">
-                                                            <span>
-                                                                {{ o.oth_type == 1 ? 'Fixed Amount' : 'Percentage' }}
-                                                            </span>
-                                                        </td>
-                                                        <td class="text-end">
-                                                            <span>
-                                                                {{ pesoConverter(o.oth_total) }}
-                                                            </span>
-                                                        </td>
-                                                        <td class="text-end fw-bold">
-                                                            <span>
-                                                                {{ formatDateTime(o.oth_dateadded) }}
-                                                            </span>
-                                                        </td>
-                                                        <td class="text-end">
-                                                            <span>
-                                                                {{ o.addedby_name }}
-                                                            </span>
-                                                        </td>
-                                                    </tr>
-                                                     <tr>
-                                                        <td class="fw-bold">Grand Total</td>
-                                                        <td class="text-end fw-bold text-success" colspan="4">{{ pesoConverter(grandTotalOtherCharges) }}</td>
-                                                    </tr>
-                                                </tbody>
-                                            </table>
+                                                            <td class="text-start">
+                                                                <!-- <span class="fst-italic">{{ o.oth_description }}</span> -->
+                                                                <input class="neu-input w-100" type="text" v-model="o.oth_description"/>
+                                                            </td>
+                                                            <td class="text-end">
+                                                                <!-- <span>
+                                                                    {{ o.oth_type == 1 ? 'Fixed Amount' : 'Percentage' }}
+                                                                </span> -->
+                                                                 <!-- {{ pesoConverter(o.oth_total) }} -->
+                                                                <div class="d-flex flex-column gap-2">
+                                                                    <!-- <select class="neu-input neu-select" v-model="o.oth_type">
+                                                                        <option disabled value="">Select Type</option>
+                                                                        <option value="1">Fixed Amount</option>
+                                                                        <option value="2">Percentage</option>
+                                                                    </select> -->
+                                                                    <input class="neu-input w-100" type="number" v-model.number="o.oth_value"/>
+                                                                </div>
+                                                            </td>
+                                                            <td class="text-end fw-bold">
+                                                                <span>
+                                                                    {{ o.addedby_name }}
+                                                                </span><br/>
+                                                                <span>
+                                                                    {{ formatDateTime(o.oth_dateadded) }}
+                                                                </span>
+                                                            </td>
+                                                            <td class="text-center fw-bold">
+                                                                <div class="d-flex gap-1 w-100" v-if="!savingUpdate">
+                                                                    <button class="neu-btn neu-red w-100" @click="updateStatement(o, 3, 'others-add')">
+                                                                        <font-awesome-icon icon="fa-solid fa-trash"  />
+                                                                    </button>
+                                                                    <!-- <button class="neu-btn neu-green w-100" @click="updateStatement(o, 1, 'others-add')">
+                                                                        <font-awesome-icon icon="fa-solid fa-save"  />
+                                                                    </button> -->
+                                                                </div>
+                                                                <p v-else>Saving...</p>
+                                                            </td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td class="fw-bold">Grand Total</td>
+                                                            <td class="text-end fw-bold text-success" colspan="4">{{ pesoConverter(grandTotalOtherCharges) }}</td>
+                                                        </tr>
+                                                    </tbody>
+                                                </table>
+                                            </div>
                                         </div>
                                         <div class="tab-pane fade" id="deduc" role="tabpanel" aria-labelledby="deduc-tab">
-                                             <table class="soa-summary-table">
-                                                <thead class="table-light">
-                                                    <tr>
-                                                        <th>Description</th>
-                                                        <th class="text-end">Qty</th>
-                                                        <th class="text-end">Line Total</th>
-                                                        <th class="text-end fw-bold">Amount (₱)</th>
-                                                    </tr>
-                                                </thead>
+                                            <div class="overflow-auto" style="height: 700px;">
+                                                <table class="soa-summary-table">
+                                                    <thead class="table-light">
+                                                        <tr>
+                                                            <th colspan="1">Add Deduction</th>
+                                                            <th colspan="4">
+                                                                <div class="d-flex gap-2 w-100 align-items-center justify-content-end">
+                                                                    <input class="neu-input w-100" type="text" v-model="deducDesc"/>
+                                                                    <input class="neu-input w-100" type="number" v-model.number="deducValue"/>
+                                                                    <button class="neu-btn neu-blue p-2" @click="updateStatement(null, 2, 'deduc-add')" v-if="!savingUpdate" style="width:150px;">
+                                                                        <span v-if="!showAddItems"><font-awesome-icon  icon="fa-solid fa-plus"/> Add</span>
+                                                                        <span v-else><font-awesome-icon icon="fa-solid fa-rotate-left"/> Return</span>
+                                                                    </button>
+                                                                </div>
+                                                            </th>
+                                                        </tr>
+                                                        <tr>
+                                                            <th>Description</th>
+                                                            <th class="text-center fw-bold">Amount (₱)</th>
+                                                            <th class="text-center fw-bold text-start">Action</th>
+                                                        </tr>
+                                                    </thead>
 
-                                                <tbody>
-                                                    <tr v-if="!Object.keys(deductionOnly).length && !preLoading">
-                                                        <td colspan="10" class="text-center text-danger fw-bold py-4">
-                                                            No Billing Items Found
-                                                        </td>
-                                                    </tr>
+                                                    <tbody>
+                                                        <tr v-if="!Object.keys(deductionOnly).length && !preLoading">
+                                                            <td colspan="10" class="text-center text-danger fw-bold py-4">
+                                                                No Billing Items Found
+                                                            </td>
+                                                        </tr>
 
-                                                    <tr v-if="Object.keys(deductionOnly).length && !preLoading"
-                                                        v-for="(d, index) in deductionOnly" :key="index">
+                                                        <tr v-if="Object.keys(deductionOnly).length && !preLoading"
+                                                            v-for="(c, index) in deductionOnly" :key="index">
 
-                                                        <td class="text-start">
-                                                            <span class="fst-italic">{{ d.soa_desc }}</span>
-                                                        </td>
-
-                                                        <td class="text-end">{{ d.soa_quantity || '-' }}</td>
-
-                                                        <td class="text-end">
-                                                            <span>
-                                                                {{ pesoConverter(d.soa_price) }}
-                                                            </span>
-                                                        </td>
-
-                                                        <td class="text-end fw-bold">
-                                                            <span>
-                                                                {{ pesoConverter(d.soa_price * d.soa_quantity) }}
-                                                            </span>
-                                                        </td>
-                                                    </tr>
-                                                    <tr>
-                                                        <td class="fw-bold">Grand Total</td>
-                                                        <td class="text-end fw-bold text-success" colspan="3">{{ pesoConverter(grandTotalDeduction) }}</td>
-                                                    </tr>
-                                                </tbody>
-                                            </table>
+                                                            <td class="text-start">
+                                                                <input class="neu-input w-100" type="text" v-model="c.soa_desc"/>
+                                                            </td>
+                                                            <td class="text-center">
+                                                                <input class="neu-input w-100" type="number" v-model.number="c.soa_price"/>
+                                                            </td>
+                                                            <td class="text-center fw-bold">
+                                                                <div class="d-flex gap-1 w-100" v-if="!savingUpdate">
+                                                                    <button class="neu-btn neu-red w-100" @click="updateStatement(c, 3, 'deduc-add')">
+                                                                        <font-awesome-icon icon="fa-solid fa-trash"  />
+                                                                    </button>
+                                                                    <!-- <button class="neu-btn neu-green w-100" @click="updateStatement(c, 1, 'deduc-add')">
+                                                                        <font-awesome-icon icon="fa-solid fa-save"  />
+                                                                    </button> -->
+                                                                </div>
+                                                                <p v-else>Saving...</p>
+                                                            </td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td class="fw-bold">Grand Total</td>
+                                                            <td class="text-end fw-bold text-success" colspan="4">{{ pesoConverter(grandTotalDeduction) }}</td>
+                                                        </tr>
+                                                    </tbody>
+                                                </table>
+                                            </div>
                                         </div>
                                         <div class="tab-pane fade" id="scho" role="tabpanel" aria-labelledby="scho-tab">
-                                            <table class="soa-summary-table">
-                                                <thead class="table-light">
-                                                    <tr>
-                                                        <th>Description</th>
-                                                        <th class="text-end">Type</th>
-                                                        <th class="text-end fw-bold">Amount (₱)</th>
-                                                        <th class="text-end">Date Added</th>
-                                                        <th class="text-end">Added By</th>
-                                                    </tr>
-                                                </thead>
+                                            <div class="overflow-auto" style="height: 700px;">
+                                                <table class="soa-summary-table">
+                                                    <thead class="table-light">
+                                                        <tr>
+                                                            <th colspan="1">Add Sholarship</th>
+                                                            <th colspan="4">
+                                                                <div class="d-flex gap-2 w-100 align-items-center justify-content-end">
+                                                                    <input class="neu-input w-100" type="text" v-model="schoDesc"/>
+                                                                    <select class="neu-input neu-select" v-model="schoType">
+                                                                        <option disabled value="">Select Type</option>
+                                                                        <option value="1">Percentage</option>
+                                                                        <option value="2">Fixed Amount</option>
+                                                                    </select>
+                                                                    <input class="neu-input w-100" type="number" v-model.number="schoValue" width="120px"/>
+                                                                    <button class="neu-btn neu-blue p-2" @click="updateStatement(null, 2, 'scho-add')" v-if="!savingUpdate" style="width:150px;">
+                                                                        <span v-if="!showAddItems"><font-awesome-icon  icon="fa-solid fa-plus"/> Add</span>
+                                                                        <span v-else><font-awesome-icon icon="fa-solid fa-rotate-left"/> Return</span>
+                                                                    </button>
+                                                                </div>
+                                                            </th>
+                                                        </tr>
+                                                        <tr>
+                                                            <th>Description</th>
+                                                            <th class="text-center fw-bold">Type</th>
+                                                            <th class="text-center fw-bold">Amount (₱)</th>
+                                                            <th class="text-center fw-bold text-start" width="120px">Action</th>
+                                                        </tr>
+                                                    </thead>
 
-                                                <tbody>
-                                                    <tr v-if="!Object.keys(scholarshipDetails).length && !preLoading">
-                                                        <td colspan="10" class="text-center text-danger fw-bold py-4">
-                                                            No Billing Items Found
-                                                        </td>
-                                                    </tr>
+                                                    <tbody>
+                                                        <tr v-if="!Object.keys(scholarshipDetails).length && !preLoading">
+                                                            <td colspan="10" class="text-center text-danger fw-bold py-4">
+                                                                No Billing Items Found
+                                                            </td>
+                                                        </tr>
 
-                                                    <tr v-if="Object.keys(scholarshipDetails).length && !preLoading"
-                                                        v-for="(s, index) in scholarshipDetails" :key="index">
+                                                        <tr v-if="Object.keys(scholarshipDetails).length && !preLoading"
+                                                            v-for="(c, index) in scholarshipDetails" :key="index">
 
-                                                        <td class="text-start">
-                                                            <span class="fst-italic">{{ s.sch_description }}</span>
-                                                        </td>
-                                                        <td class="text-end">
-                                                            <span>
-                                                                {{ s.sch_type == 1 ? 'Percentage' : 'Fixed Amount' }}
-                                                            </span>
-                                                        </td>
-                                                        <td class="text-end">
-                                                            <span>
-                                                                {{ pesoConverter(s.sch_total) }}
-                                                            </span>
-                                                        </td>
-                                                        <td class="text-end fw-bold">
-                                                            <span>
-                                                                {{ formatDateTime(s.sch_dateadded) }}
-                                                            </span>
-                                                        </td>
-                                                        <td class="text-end">
-                                                            <span>
-                                                                {{ s.addedby_name }}
-                                                            </span>
-                                                        </td>
-                                                    </tr>
-                                                    <tr>
-                                                        <td class="fw-bold">Grand Total</td>
-                                                        <td class="text-end fw-bold text-success" colspan="5">{{ pesoConverter(grandTotalScholarship) }}</td>
-                                                    </tr>
-                                                </tbody>
-                                            </table>
+                                                            <td class="text-start">
+                                                                {{ c.sch_description }}
+                                                            </td>
+                                                            <td class="text-center">
+                                                                {{ c.sch_type == 1? 'Percent' : 'Fixed' }}
+                                                            </td>
+                                                            <td class="text-center">
+                                                                {{ c.sch_type == 1? c.sch_value+' %' : pesoConverter(c.sch_value) }}
+                                                            </td>
+                                                            <td class="text-center fw-bold">
+                                                                <div class="d-flex gap-1 w-100" v-if="!savingUpdate">
+                                                                    <button class="neu-btn neu-red w-100" @click="updateStatement(c, 3, 'scho-add')">
+                                                                        <font-awesome-icon icon="fa-solid fa-trash"  />
+                                                                    </button>
+                                                                    <!-- <button class="neu-btn neu-green w-100" @click="updateStatement(c, 1, 'scho-add')">
+                                                                        <font-awesome-icon icon="fa-solid fa-save"  />
+                                                                    </button> -->
+                                                                </div>
+                                                                <p v-else>Saving...</p>
+                                                            </td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td class="fw-bold">Grand Total Fixed</td>
+                                                            <td class="text-end fw-bold text-success" colspan="4">{{ pesoConverter(grandTotalScholarship) }}</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td class="fw-bold">Grand Total Percent</td>
+                                                            <td class="text-end fw-bold text-success" colspan="4">{{ grandTotalScholarshipPercent }} %</td>
+                                                        </tr>
+                                                        
+                                                    </tbody>
+                                                </table>
+                                            </div>
                                         </div>
                                         <div class="tab-pane fade" id="sum" role="tabpanel" aria-labelledby="sum-tab">
-                                            <table class="soa-summary-table">
-                                                <thead>
-                                                    <tr>
-                                                        <th>Description</th>
-                                                        <th class="text-end">Amount</th>
-                                                    </tr>
-                                                </thead>
+                                            <div class="overflow-auto" style="height: 700px;">
+                                                <table class="soa-summary-table">
+                                                    <thead>
+                                                        <tr>
+                                                            <th>Description</th>
+                                                            <th class="text-end">Amount</th>
+                                                        </tr>
+                                                    </thead>
 
 
-                                                <tbody>
+                                                    <tbody>
 
-                                                    <!-- CHARGES -->
-                                                    <tr class="section-row">
-                                                        <td colspan="2">
-                                                            <i class="fa-solid fa-plus-circle me-2"></i>
-                                                            Charges
-                                                        </td>
-                                                    </tr>
-
-
-                                                    <tr>
-                                                        <td>
-                                                            <span class="item-label">
-                                                                Lecture Cost
-                                                            </span>
-                                                        </td>
-                                                        <td class="text-end amount-positive">
-                                                            + {{ pesoConverter(totalLecCost) }}
-                                                        </td>
-                                                    </tr>
+                                                        <!-- CHARGES -->
+                                                        <tr class="section-row">
+                                                            <td colspan="2">
+                                                                <i class="fa-solid fa-plus-circle me-2"></i>
+                                                                Charges
+                                                            </td>
+                                                        </tr>
 
 
-                                                    <tr>
-                                                        <td>
-                                                            <span class="item-label">
-                                                                Laboratory Cost
-                                                            </span>
-                                                        </td>
-                                                        <td class="text-end amount-positive">
-                                                            + {{ pesoConverter(totalLabCost) }}
-                                                        </td>
-                                                    </tr>
+                                                        <tr>
+                                                            <td>
+                                                                <span class="item-label">
+                                                                    Lecture Cost
+                                                                </span>
+                                                            </td>
+                                                            <td class="text-end amount-positive">
+                                                                + {{ pesoConverter(totalLecCost) }}
+                                                            </td>
+                                                        </tr>
 
 
-                                                    <tr>
-                                                        <td>
-                                                            <span class="item-label">
-                                                                Miscellaneous Cost
-                                                            </span>
-                                                        </td>
-                                                        <td class="text-end amount-positive">
-                                                            + {{ pesoConverter(totalMiscCost) }}
-                                                        </td>
-                                                    </tr>
+                                                        <tr>
+                                                            <td>
+                                                                <span class="item-label">
+                                                                    Laboratory Cost
+                                                                </span>
+                                                            </td>
+                                                            <td class="text-end amount-positive">
+                                                                + {{ pesoConverter(totalLabCost) }}
+                                                            </td>
+                                                        </tr>
 
 
-                                                    <tr>
-                                                        <td>
-                                                            <span class="item-label">
-                                                                Custom Items
-                                                            </span>
-                                                        </td>
-                                                        <td class="text-end amount-positive">
-                                                            + {{ pesoConverter(totalCustomItemCost) }}
-                                                        </td>
-                                                    </tr>
+                                                        <tr>
+                                                            <td>
+                                                                <span class="item-label">
+                                                                    Miscellaneous Cost
+                                                                </span>
+                                                            </td>
+                                                            <td class="text-end amount-positive">
+                                                                + {{ pesoConverter(totalMiscCost) }}
+                                                            </td>
+                                                        </tr>
 
 
-                                                    <tr>
-                                                        <td>
-                                                            <span class="item-label">
-                                                                Other Charges
-                                                            </span>
-                                                        </td>
-                                                        <td class="text-end amount-positive">
-                                                            + {{ pesoConverter(grandTotalOtherCharges) }}
-                                                        </td>
-                                                    </tr>
+                                                        <tr>
+                                                            <td>
+                                                                <span class="item-label">
+                                                                    Custom Items
+                                                                </span>
+                                                            </td>
+                                                            <td class="text-end amount-positive">
+                                                                + {{ pesoConverter(totalCustomItemCost) }}
+                                                            </td>
+                                                        </tr>
+
+
+                                                        <tr>
+                                                            <td>
+                                                                <span class="item-label">
+                                                                    Other Charges
+                                                                </span>
+                                                            </td>
+                                                            <td class="text-end amount-positive">
+                                                                + {{ pesoConverter(totalCharges) }}
+                                                            </td>
+                                                        </tr>
 
 
 
-                                                    <!-- DISCOUNTS -->
-                                                    <tr class="section-row deduction">
-                                                        <td colspan="2">
-                                                            <i class="fa-solid fa-minus-circle me-2"></i>
-                                                            Discounts & Deductions
-                                                        </td>
-                                                    </tr>
+                                                        <!-- DISCOUNTS -->
+                                                        <tr class="section-row deduction">
+                                                            <td colspan="2">
+                                                                <i class="fa-solid fa-minus-circle me-2"></i>
+                                                                Discounts & Deductions
+                                                            </td>
+                                                        </tr>
 
 
-                                                    <tr>
-                                                        <td>
-                                                            Scholarship
-                                                        </td>
-                                                        <td class="text-end amount-negative">
-                                                            - {{ pesoConverter(grandTotalScholarship) }}
-                                                        </td>
-                                                    </tr>
+                                                        <tr>
+                                                            <td>
+                                                                Scholarship
+                                                            </td>
+                                                            <td class="text-end amount-negative">
+                                                                - {{ pesoConverter(grandTotalScholarship) }}
+                                                            </td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td>
+                                                                Scholarship
+                                                            </td>
+                                                            <td class="text-end amount-negative">
+                                                                - {{ pesoConverter(grandTotalScholarshipPercent) }}
+                                                            </td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td>
+                                                                Other Deductions
+                                                            </td>
+                                                            <td class="text-end amount-negative">
+                                                                - {{ pesoConverter(totalDiscount) }}
+                                                            </td>
+                                                        </tr>
+
+                                                        <tr>
+                                                            <td>
+                                                                Total Payments
+                                                            </td>
+                                                            <td class="text-end amount-negative">
+                                                                - {{ pesoConverter(totalPayment) }}
+                                                            </td>
+                                                        </tr>
 
 
-                                                    <tr>
-                                                        <td>
-                                                            Other Deductions
-                                                        </td>
-                                                        <td class="text-end amount-negative">
-                                                            - {{ pesoConverter(deductionFromSoa) }}
-                                                        </td>
-                                                    </tr>
-
-                                                    <tr>
-                                                        <td>
-                                                            Total Payments
-                                                        </td>
-                                                        <td class="text-end amount-negative">
-                                                            - {{ pesoConverter(totalPayment) }}
-                                                        </td>
-                                                    </tr>
+                                                    </tbody>
 
 
-                                                </tbody>
+                                                    <tfoot>
 
+                                                        <tr>
+                                                            <td>
+                                                                <strong>Total Tuition</strong>
+                                                            </td>
 
-                                                <tfoot>
+                                                            <td class="text-end">
+                                                                <div class="grand-total">
 
-                                                    <tr>
-                                                        <td>
-                                                            <strong>Total Tuition</strong>
-                                                        </td>
+                                                                    <h5 class="m-0 fw-bold">
+                                                                        <!-- {{
+                                                                            pesoConverter(
+                                                                                (totalLecCost + totalLabCost + totalMiscCost + totalCustomItemCost + grandTotalOtherCharges) -
+                                                                                (grandTotalScholarship + deductionFromSoa)
+                                                                            )
+                                                                        }} -->
+                                                                        {{ pesoConverter(grandTotal) }}
+                                                                    </h5>
 
-                                                        <td class="text-end">
-                                                            <div class="grand-total">
+                                                                </div>
+                                                            </td>
+                                                        </tr>
 
-                                                                <h5 class="m-0 fw-bold">
-                                                                    <!-- {{
-                                                                        pesoConverter(
-                                                                            (totalLecCost + totalLabCost + totalMiscCost + totalCustomItemCost + grandTotalOtherCharges) -
-                                                                            (grandTotalScholarship + deductionFromSoa)
-                                                                        )
-                                                                    }} -->
-                                                                    {{ pesoConverter(grandTotal) }}
-                                                                </h5>
-
-                                                            </div>
-                                                        </td>
-                                                    </tr>
-
-                                                </tfoot>
-                                            </table>
+                                                    </tfoot>
+                                                </table>
+                                            </div>
                                         </div>
                                         <div class="tab-pane fade" id="permit" role="tabpanel" aria-labelledby="permit-tab">
-                                            <div class="row">
-                                                <div class="col-lg-12 col-md-12">
-                                                    <table class="soa-summary-table w-100">
-                                                        <thead>
-                                                            <tr>
-                                                                <th class="text-start" colspan="6">Payment Plan</th>
-                                                            </tr>
-                                                            <tr>
-                                                                <th class="text-start">Term</th>
-                                                                <th class="text-start">Term Plan</th>
-                                                                <th class="text-start">Amount Paid</th>
-                                                                <th class="text-start">Balance</th>
-                                                                <th class="text-start">Status</th>
-                                                                <th class="text-start" v-if="modeID===2">Permit</th>
-                                                            </tr>
-                                                        </thead>
-                                                        <tbody>
-                                                            <tr>
-                                                                <td :class="prelimBalanceAmount == 0? 'text-start bg-success-subtle text-success align-middle':'text-start align-middle'">Prelim</td>
-                                                                <td :class="prelimBalanceAmount == 0? 'text-start bg-success-subtle text-success align-middle':'text-start align-middle'">{{ pesoConverter(prelimAmount) }}</td>
-                                                                <td :class="prelimBalanceAmount == 0? 'text-start bg-success-subtle text-success align-middle':'text-start align-middle'">{{ pesoConverter(prelimAmount - prelimBalanceAmount) }}</td>
-                                                                <td :class="prelimBalanceAmount == 0? 'text-start bg-success-subtle text-success align-middle':'text-start align-middle'">{{ pesoConverter(prelimBalanceAmount) }}</td>
-                                                                <td :class="prelimBalanceAmount == 0? 'text-center bg-success-subtle text-success fw-bold':'text-center text-danger fw-bold bg-danger-subtle'">{{ prelimBalanceAmount == 0 ? 'Paid' : 'Unpaid' }}</td>
-                                                                <td :class="prelimBalanceAmount == 0? 'text-start bg-success-subtle text-success align-middle':'text-start align-middle'" v-if="modeID===2">
-                                                                    <button @click="setPermit(1)" class="neu-btn neu-purple p-2" type="button"> <font-awesome-icon icon="fa-solid fa-wrench"  /> Generate</button>
-                                                                    <!-- <span v-else>{{ studentAccount[0].soa_headerid }}</span> -->
-                                                                </td>
-                                                            </tr>
-                                                            <tr>
-                                                                <td :class="midtermBalanceAmount == 0? 'text-start bg-success-subtle text-success align-middle':'text-start align-middle'">Midterm</td>
-                                                                <td :class="midtermBalanceAmount == 0? 'text-start bg-success-subtle text-success align-middle':'text-start align-middle'">{{ pesoConverter(midtermAmount) }}</td>
-                                                                <td :class="midtermBalanceAmount == 0? 'text-start bg-success-subtle text-success align-middle':'text-start align-middle'">{{ pesoConverter(midtermAmount - midtermBalanceAmount) }}</td>
-                                                                <td :class="midtermBalanceAmount == 0? 'text-start bg-success-subtle text-success align-middle':'text-start align-middle'">{{ pesoConverter(midtermBalanceAmount) }}</td>
-                                                                <td :class="midtermBalanceAmount == 0? 'text-center bg-success-subtle text-success fw-bold':'text-center text-danger fw-bold bg-danger-subtle'">{{ midtermBalanceAmount == 0 ? 'Paid' : 'Unpaid' }}</td>
-                                                                <td :class="midtermBalanceAmount == 0? 'text-start bg-success-subtle text-success align-middle':'text-start align-middle'" v-if="modeID===2">
-                                                                    <button @click="setPermit(2)" class="neu-btn neu-purple p-2" type="button"> <font-awesome-icon icon="fa-solid fa-wrench"  /> Generate</button>
-                                                                    <!-- <span v-else>{{ studentAccount[0].soa_headerid }}</span> -->
-                                                                </td>
-                                                            </tr>
-                                                            <tr>
-                                                                <td :class="preFinalBalanceAmount == 0? 'text-start bg-success-subtle text-success align-middle':'text-start align-middle'">Pre-Final</td>
-                                                                <td :class="preFinalBalanceAmount == 0? 'text-start bg-success-subtle text-success align-middle':'text-start align-middle'">{{ pesoConverter(preFinalAmount) }}</td>
-                                                                <td :class="preFinalBalanceAmount == 0? 'text-start bg-success-subtle text-success align-middle':'text-start align-middle'">{{ pesoConverter(preFinalAmount - preFinalBalanceAmount) }}</td>
-                                                                <td :class="preFinalBalanceAmount == 0? 'text-start bg-success-subtle text-success align-middle':'text-start align-middle'">{{ pesoConverter(preFinalBalanceAmount) }}</td>
-                                                                <td :class="preFinalBalanceAmount == 0? 'text-center bg-success-subtle text-success fw-bold':'text-center text-danger fw-bold bg-danger-subtle'">{{ preFinalBalanceAmount == 0 ? 'Paid' : 'Unpaid' }}</td>
-                                                                <td :class="preFinalBalanceAmount == 0? 'text-start bg-success-subtle text-success align-middle':'text-start align-middle'" v-if="modeID===2">
-                                                                    <button @click="setPermit(3)" class="neu-btn neu-purple p-2" type="button" v-if="modeID===2"> <font-awesome-icon icon="fa-solid fa-wrench"  /> Generate</button>
-                                                                    <!-- <span v-else>{{ studentAccount[0].soa_headerid }}</span> -->
-                                                                </td>
-                                                            </tr>
-                                                            <tr>
-                                                                <td :class="finalBalanceAmount == 0? 'text-start bg-success-subtle text-success align-middle':'text-start align-middle'">Finals</td>
-                                                                <td :class="finalBalanceAmount == 0? 'text-start bg-success-subtle text-success align-middle':'text-start align-middle'">{{ pesoConverter(finalAmount) }}</td>
-                                                                <td :class="finalBalanceAmount == 0? 'text-start bg-success-subtle text-success align-middle':'text-start align-middle'">{{ pesoConverter(finalAmount - finalBalanceAmount) }}</td>
-                                                                <td :class="finalBalanceAmount == 0? 'text-start bg-success-subtle text-success align-middle':'text-start align-middle'">{{ pesoConverter(finalBalanceAmount) }}</td>
-                                                                <td :class="finalBalanceAmount == 0? 'text-center bg-success-subtle text-success fw-bold':'text-center text-danger fw-bold bg-danger-subtle'">{{ finalBalanceAmount == 0 ? 'Paid' : 'Unpaid' }}</td>
-                                                                <td :class="finalBalanceAmount == 0? 'text-start bg-success-subtle text-success align-middle':'text-start align-middle'" v-if="modeID===2">
-                                                                    <button @click="setPermit(4)" class="neu-btn neu-purple p-2" type="button" v-if="modeID===2"> <font-awesome-icon icon="fa-solid fa-wrench"  /> Generate</button>
-                                                                    <!-- <span v-else>{{ studentAccount[0].soa_headerid }}</span> -->
-                                                                </td>
-                                                            </tr>
-                                                        </tbody>
-                                                    </table>
-                                                </div>
-                                                <div class="col-lg-12">
-                                                    <div class="mt-3 bg-secondary-subtle rounded p-2 overflow-auto d-flex flex-column justify-content-center align-items-center position-relative" 
-                                                        v-if="modeID===2">
-                                                        <div class="d-flex justify-content-center position-relative"
-                                                            style=" width: 500px ; height: 700px;">
-                                                            <div class="d-flex p-3">
-                                                                <div
-                                                                    class="bg-white"
-                                                                    id="printform"
-                                                                    style="font-size: 10px; line-height: 1.2;"
-                                                                >
-                                                                <div v-if="tempWaterMark" class="">
-                                                                    <span class="temporary-permit-watermark">Temporary</span>
-                                                                </div>
-                                                                    <!-- HEADER -->
-                                                                    <div class="text-center border-bottom p-2 fw-bold d-flex flex-column" :class="customClass">
-                                                                        <span>STUDENT EXAMINATION PERMIT</span>
-                                                                        <small class="fw-normal">{{studentAccount[0].soa_headerid}}</small>
-                                                                    </div>
-
-                                                                    
-
-                                                                    <!-- STUDENT INFO -->
-                                                                    <div class="p-1 border-bottom text-start text-regular mt-2">
-                                                                        <div><strong>Name:</strong> {{ studentAccount[0].fullname }}</div>
-                                                                        <div><strong>Course:</strong> {{ studentAccount[0].prog_name }}</div>
-                                                                        <div><strong>Year / Section:</strong> {{ studentAccount[0].section_name }}</div>
-                                                                        <div><strong>Term:</strong> {{ studentAccount[0].quarter_desc }}</div>
-                                                                    </div>
-
-                                                                    <!-- EXAM DETAILS -->
-                                                                    <div class="p-1 border-bottom d-flex justify-content-between mt-2">
-                                                                        <div><strong>Exam Type:</strong> {{ examType ? examType : 'N/A' }}</div>
-                                                                        <div><strong>Date Issued:</strong> {{ formatDateTime(currentDate) }}</div>
-                                                                    </div>
-
-                                                                    <!-- SUBJECTS -->
-                                                                    <div class="p-1 border-bottom mt-1">
-                                                                        <div class="fw-bold text-centerx">Subjects Cleared</div>
-                                                                        <table class="w-100 border mt-1 mb-1" style="font-size: 10px;">
-                                                                            <thead>
-                                                                                <tr>
-                                                                                    <th class="borders px-1">Code</th>
-                                                                                    <th class="border px-1">Description</th>
-                                                                                    <th class="border px-1">Signature</th>
-                                                                                </tr>
-                                                                            </thead>
-                                                                            <tbody>
-                                                                                <tr v-for="sub in studentAccountSubjects" :key="sub.soa_subjid">
-                                                                                    <td class="border px-1">{{ sub.soa_subjcode }}</td>
-                                                                                    <td class="border px-1">{{ sub.soa_desc }}</td>
-                                                                                    <td class="border px-1"></td>
-                                                                                </tr>
-                                                                            </tbody>
-                                                                        </table>
-                                                                    </div>
-
-                                                                    <!-- FINANCIAL CLEARANCE -->
-                                                                    <div class="p-1 text-end mt-2">
-                                                                        <!-- <div>Total Payments: {{ pesoConverter(totalPayment) }}</div> -->
-                                                                        <!-- <div>
-                                                                            Balance:
-                                                                            <span :class="grandTotal > 0 ? 'text-danger' : 'text-success'">
-                                                                                {{ pesoConverter(grandTotal) }}
-                                                                            </span>
-                                                                        </div> -->
-                                                                        <div v-if="examType == 'Prelims'">
-                                                                            Payment Status:
-                                                                                <span class="text-success" v-if="prelimBalanceAmount == 0">Paid</span>
-                                                                                <span class="text-danger" v-else>Not Paid</span>
-                                                                        </div>
-                                                                        <div v-if="examType == 'Midterms'">
-                                                                            Payment Status:
-                                                                                <span class="text-success" v-if="midtermBalanceAmount == 0">Paid</span>
-                                                                                <span class="text-danger" v-else>Not Paid</span>
-                                                                        </div>
-                                                                        <div v-if="examType == 'Pre-Finals'">
-                                                                            Payment Status:
-                                                                                <span class="text-success" v-if="preFinalBalanceAmount == 0">Paid</span>
-                                                                                <span class="text-danger" v-else>Not Paid</span>
-                                                                        </div>
-                                                                        <div v-if="examType == 'Finals'">
-                                                                            Payment Status:
-                                                                                <span class="text-success" v-if="finalBalanceAmount == 0">Paid</span>
-                                                                                <span class="text-danger" v-else>Not Paid</span>
-                                                                        </div>
-                                                                    </div>
-
-                                                                    <!-- CONDITIONS -->
-                                                                    <div class="p-1 border-bottom text-start mt-2" style="font-size: 10px;">
-                                                                        <div class="fw-bold text-center">CONDITIONS</div>
-                                                                        <ol class="ps-3 mb-1">
-                                                                            <li>This permit must be presented to the proctor before taking any examination.</li>
-                                                                            <li>No permit, no exam policy strictly enforced.</li>
-                                                                            <li>Alterations or erasures on this permit will render it <strong>INVALID</strong>.</li>
-                                                                            <li>This permit is valid only for the examination period indicated.</li>
-                                                                        </ol>
-                                                                    </div>
-
-                                                                    <!-- AUTHORIZATION -->
-                                                                    <div class="p-1 text-center mt-2" style="font-size: 10px;">
-                                                                        <div class="fw-bold mb-1">AUTHORIZATION</div>
-                                                                        <div class="d-flex justify-content-between gap-1 w-100">
-                                                                            <div class="text-center">
-                                                                                Prepared By<br/>
-                                                                                __________________________<br/>
-                                                                                Signature / Date
-                                                                            </div>
-                                                                            <div class="text-center">
-                                                                                Approved By<br/>
-                                                                                __________________________<br/>
-                                                                                Signature / Date
-                                                                            </div>
-                                                                        </div>
-
-                                                                        <!-- <div class="mt-2">
-                                                                            Official Seal / Stamp
-                                                                        </div> -->
-
-                                                                        <div class="mt-1 fst-italic">
-                                                                            This document is system-generated and valid without signature if electronically issued.
-                                                                        </div>
-                                                                    </div>
-
-                                                                </div>
-                                                            </div>
-
-                                                            
-                                                        </div>
-                                                        <!-- ACTION BUTTON -->
-                                                            <div class="position-absolute bg-dark w-100 bg-opacity-75 p-2 bottom-0 text-center">
-                                                                <button v-if="examType"
-                                                                    @click="printPermit()"
-                                                                    class="btn btn-sm btn-success"
-                                                                    type="button"
-                                                                    :disabled="!examType"
-                                                                >
-                                                                    Print Permit
-                                                                </button>
-                                                                <small v-else class="text-white">-- Please Select Term First -- </small>
-                                                            </div>
+                                            <div class="overflow-auto" style="height: 700px;">
+                                                <div class="d-flex flex-column">
+                                                    <div class="">
+                                                        <table class="soa-summary-table w-100">
+                                                            <thead>
+                                                                <tr>
+                                                                    <th class="text-start" colspan="6">Payment Plan</th>
+                                                                </tr>
+                                                                <tr>
+                                                                    <th class="text-start">Term</th>
+                                                                    <th class="text-start">Term Plan</th>
+                                                                    <th class="text-start">Amount Paid</th>
+                                                                    <th class="text-start">Balance</th>
+                                                                    <th class="text-start">Status</th>
+                                                                    <th class="text-start" v-if="modeID===2">Permit</th>
+                                                                </tr>
+                                                            </thead>
+                                                            <tbody>
+                                                                <tr>
+                                                                    <td :class="prelimBalanceAmount == 0? 'text-start bg-success-subtle text-success align-middle':'text-start align-middle'">Prelim</td>
+                                                                    <td :class="prelimBalanceAmount == 0? 'text-start bg-success-subtle text-success align-middle':'text-start align-middle'">{{ pesoConverter(prelimAmount) }}</td>
+                                                                    <td :class="prelimBalanceAmount == 0? 'text-start bg-success-subtle text-success align-middle':'text-start align-middle'">{{ pesoConverter(prelimAmount - prelimBalanceAmount) }}</td>
+                                                                    <td :class="prelimBalanceAmount == 0? 'text-start bg-success-subtle text-success align-middle':'text-start align-middle'">{{ pesoConverter(prelimBalanceAmount) }}</td>
+                                                                    <td :class="prelimBalanceAmount == 0? 'text-center bg-success-subtle text-success fw-bold':'text-center text-danger fw-bold bg-danger-subtle'">{{ prelimBalanceAmount == 0 ? 'Paid' : 'Unpaid' }}</td>
+                                                                    <td :class="prelimBalanceAmount == 0? 'text-start bg-success-subtle text-success align-middle':'text-start align-middle'" v-if="modeID===2">
+                                                                        <button @click="setPermit(1)" class="neu-btn neu-purple p-2" type="button"> <font-awesome-icon icon="fa-solid fa-wrench"  /> Generate</button>
+                                                                        <!-- <span v-else>{{ studentAccount[0].soa_headerid }}</span> -->
+                                                                    </td>
+                                                                </tr>
+                                                                <tr>
+                                                                    <td :class="midtermBalanceAmount == 0? 'text-start bg-success-subtle text-success align-middle':'text-start align-middle'">Midterm</td>
+                                                                    <td :class="midtermBalanceAmount == 0? 'text-start bg-success-subtle text-success align-middle':'text-start align-middle'">{{ pesoConverter(midtermAmount) }}</td>
+                                                                    <td :class="midtermBalanceAmount == 0? 'text-start bg-success-subtle text-success align-middle':'text-start align-middle'">{{ pesoConverter(midtermAmount - midtermBalanceAmount) }}</td>
+                                                                    <td :class="midtermBalanceAmount == 0? 'text-start bg-success-subtle text-success align-middle':'text-start align-middle'">{{ pesoConverter(midtermBalanceAmount) }}</td>
+                                                                    <td :class="midtermBalanceAmount == 0? 'text-center bg-success-subtle text-success fw-bold':'text-center text-danger fw-bold bg-danger-subtle'">{{ midtermBalanceAmount == 0 ? 'Paid' : 'Unpaid' }}</td>
+                                                                    <td :class="midtermBalanceAmount == 0? 'text-start bg-success-subtle text-success align-middle':'text-start align-middle'" v-if="modeID===2">
+                                                                        <button @click="setPermit(2)" class="neu-btn neu-purple p-2" type="button"> <font-awesome-icon icon="fa-solid fa-wrench"  /> Generate</button>
+                                                                        <!-- <span v-else>{{ studentAccount[0].soa_headerid }}</span> -->
+                                                                    </td>
+                                                                </tr>
+                                                                <tr>
+                                                                    <td :class="preFinalBalanceAmount == 0? 'text-start bg-success-subtle text-success align-middle':'text-start align-middle'">Pre-Final</td>
+                                                                    <td :class="preFinalBalanceAmount == 0? 'text-start bg-success-subtle text-success align-middle':'text-start align-middle'">{{ pesoConverter(preFinalAmount) }}</td>
+                                                                    <td :class="preFinalBalanceAmount == 0? 'text-start bg-success-subtle text-success align-middle':'text-start align-middle'">{{ pesoConverter(preFinalAmount - preFinalBalanceAmount) }}</td>
+                                                                    <td :class="preFinalBalanceAmount == 0? 'text-start bg-success-subtle text-success align-middle':'text-start align-middle'">{{ pesoConverter(preFinalBalanceAmount) }}</td>
+                                                                    <td :class="preFinalBalanceAmount == 0? 'text-center bg-success-subtle text-success fw-bold':'text-center text-danger fw-bold bg-danger-subtle'">{{ preFinalBalanceAmount == 0 ? 'Paid' : 'Unpaid' }}</td>
+                                                                    <td :class="preFinalBalanceAmount == 0? 'text-start bg-success-subtle text-success align-middle':'text-start align-middle'" v-if="modeID===2">
+                                                                        <button @click="setPermit(3)" class="neu-btn neu-purple p-2" type="button" v-if="modeID===2"> <font-awesome-icon icon="fa-solid fa-wrench"  /> Generate</button>
+                                                                        <!-- <span v-else>{{ studentAccount[0].soa_headerid }}</span> -->
+                                                                    </td>
+                                                                </tr>
+                                                                <tr>
+                                                                    <td :class="finalBalanceAmount == 0? 'text-start bg-success-subtle text-success align-middle':'text-start align-middle'">Finals</td>
+                                                                    <td :class="finalBalanceAmount == 0? 'text-start bg-success-subtle text-success align-middle':'text-start align-middle'">{{ pesoConverter(finalAmount) }}</td>
+                                                                    <td :class="finalBalanceAmount == 0? 'text-start bg-success-subtle text-success align-middle':'text-start align-middle'">{{ pesoConverter(finalAmount - finalBalanceAmount) }}</td>
+                                                                    <td :class="finalBalanceAmount == 0? 'text-start bg-success-subtle text-success align-middle':'text-start align-middle'">{{ pesoConverter(finalBalanceAmount) }}</td>
+                                                                    <td :class="finalBalanceAmount == 0? 'text-center bg-success-subtle text-success fw-bold':'text-center text-danger fw-bold bg-danger-subtle'">{{ finalBalanceAmount == 0 ? 'Paid' : 'Unpaid' }}</td>
+                                                                    <td :class="finalBalanceAmount == 0? 'text-start bg-success-subtle text-success align-middle':'text-start align-middle'" v-if="modeID===2">
+                                                                        <button @click="setPermit(4)" class="neu-btn neu-purple p-2" type="button" v-if="modeID===2"> <font-awesome-icon icon="fa-solid fa-wrench"  /> Generate</button>
+                                                                        <!-- <span v-else>{{ studentAccount[0].soa_headerid }}</span> -->
+                                                                    </td>
+                                                                </tr>
+                                                            </tbody>
+                                                        </table>
                                                     </div>
+                                                    <div class="" v-if="modeID===2">
+                                                        <div class="mt-3 bg-secondary-subtle rounded p-2 d-flex flex-column justify-content-center align-items-center position-relative">
+                                                            <div class="d-flex justify-content-center position-relative"
+                                                                style=" width: 500px ; height: 700px;">
+                                                                <div class="d-flex p-3">
+                                                                    <div
+                                                                        class="bg-white"
+                                                                        id="printform"
+                                                                        style="font-size: 10px; line-height: 1.2;"
+                                                                    >
+                                                                    <div v-if="tempWaterMark" class="">
+                                                                        <span class="temporary-permit-watermark">Temporary</span>
+                                                                    </div>
+                                                                        <!-- HEADER -->
+                                                                        <div class="text-center border-bottom p-2 fw-bold d-flex flex-column" :class="customClass">
+                                                                            <span>STUDENT EXAMINATION PERMIT</span>
+                                                                            <small class="fw-normal">{{studentAccount[0].soa_headerid}}</small>
+                                                                        </div>
 
+                                                                        
+
+                                                                        <!-- STUDENT INFO -->
+                                                                        <div class="p-1 border-bottom text-start text-regular mt-2">
+                                                                            <div><strong>Name:</strong> {{ studentAccount[0].fullname }}</div>
+                                                                            <div><strong>Course:</strong> {{ studentAccount[0].prog_name }}</div>
+                                                                            <div><strong>Year / Section:</strong> {{ studentAccount[0].section_name }}</div>
+                                                                            <div><strong>Term:</strong> {{ studentAccount[0].quarter_desc }}</div>
+                                                                        </div>
+
+                                                                        <!-- EXAM DETAILS -->
+                                                                        <div class="p-1 border-bottom d-flex justify-content-between mt-2">
+                                                                            <div><strong>Exam Type:</strong> {{ examType ? examType : 'N/A' }}</div>
+                                                                            <div><strong>Date Issued:</strong> {{ formatDateTime(currentDate) }}</div>
+                                                                        </div>
+
+                                                                        <!-- SUBJECTS -->
+                                                                        <div class="p-1 border-bottom mt-1">
+                                                                            <div class="fw-bold text-centerx">Subjects Cleared</div>
+                                                                            <table class="w-100 border mt-1 mb-1" style="font-size: 10px;">
+                                                                                <thead>
+                                                                                    <tr>
+                                                                                        <th class="borders px-1">Code</th>
+                                                                                        <th class="border px-1">Description</th>
+                                                                                        <th class="border px-1">Signature</th>
+                                                                                    </tr>
+                                                                                </thead>
+                                                                                <tbody>
+                                                                                    <tr v-for="sub in studentAccountSubjects" :key="sub.soa_subjid">
+                                                                                        <td class="border px-1">{{ sub.soa_subjcode }}</td>
+                                                                                        <td class="border px-1">{{ sub.soa_desc }}</td>
+                                                                                        <td class="border px-1"></td>
+                                                                                    </tr>
+                                                                                </tbody>
+                                                                            </table>
+                                                                        </div>
+
+                                                                        <!-- FINANCIAL CLEARANCE -->
+                                                                        <div class="p-1 text-end mt-2">
+                                                                            <!-- <div>Total Payments: {{ pesoConverter(totalPayment) }}</div> -->
+                                                                            <!-- <div>
+                                                                                Balance:
+                                                                                <span :class="grandTotal > 0 ? 'text-danger' : 'text-success'">
+                                                                                    {{ pesoConverter(grandTotal) }}
+                                                                                </span>
+                                                                            </div> -->
+                                                                            <div v-if="examType == 'Prelims'">
+                                                                                Payment Status:
+                                                                                    <span class="text-success" v-if="prelimBalanceAmount == 0">Paid</span>
+                                                                                    <span class="text-danger" v-else>Not Paid</span>
+                                                                            </div>
+                                                                            <div v-if="examType == 'Midterms'">
+                                                                                Payment Status:
+                                                                                    <span class="text-success" v-if="midtermBalanceAmount == 0">Paid</span>
+                                                                                    <span class="text-danger" v-else>Not Paid</span>
+                                                                            </div>
+                                                                            <div v-if="examType == 'Pre-Finals'">
+                                                                                Payment Status:
+                                                                                    <span class="text-success" v-if="preFinalBalanceAmount == 0">Paid</span>
+                                                                                    <span class="text-danger" v-else>Not Paid</span>
+                                                                            </div>
+                                                                            <div v-if="examType == 'Finals'">
+                                                                                Payment Status:
+                                                                                    <span class="text-success" v-if="finalBalanceAmount == 0">Paid</span>
+                                                                                    <span class="text-danger" v-else>Not Paid</span>
+                                                                            </div>
+                                                                        </div>
+
+                                                                        <!-- CONDITIONS -->
+                                                                        <div class="p-1 border-bottom text-start mt-2" style="font-size: 10px;">
+                                                                            <div class="fw-bold text-center">CONDITIONS</div>
+                                                                            <ol class="ps-3 mb-1">
+                                                                                <li>This permit must be presented to the proctor before taking any examination.</li>
+                                                                                <li>No permit, no exam policy strictly enforced.</li>
+                                                                                <li>Alterations or erasures on this permit will render it <strong>INVALID</strong>.</li>
+                                                                                <li>This permit is valid only for the examination period indicated.</li>
+                                                                            </ol>
+                                                                        </div>
+
+                                                                        <!-- AUTHORIZATION -->
+                                                                        <div class="p-1 text-center mt-2" style="font-size: 10px;">
+                                                                            <div class="fw-bold mb-1">AUTHORIZATION</div>
+                                                                            <div class="d-flex justify-content-between gap-1 w-100">
+                                                                                <div class="text-center">
+                                                                                    Prepared By<br/>
+                                                                                    __________________________<br/>
+                                                                                    Signature / Date
+                                                                                </div>
+                                                                                <div class="text-center">
+                                                                                    Approved By<br/>
+                                                                                    __________________________<br/>
+                                                                                    Signature / Date
+                                                                                </div>
+                                                                            </div>
+
+                                                                            <!-- <div class="mt-2">
+                                                                                Official Seal / Stamp
+                                                                            </div> -->
+
+                                                                            <div class="mt-1 fst-italic">
+                                                                                This document is system-generated and valid without signature if electronically issued.
+                                                                            </div>
+                                                                        </div>
+
+                                                                    </div>
+                                                                </div>
+
+                                                                
+                                                            </div>
+                                                            <!-- ACTION BUTTON -->
+                                                                <div class="position-absolute bg-dark w-100 bg-opacity-75 p-2 bottom-0 text-center">
+                                                                    <button v-if="examType"
+                                                                        @click="printPermit()"
+                                                                        class="btn btn-sm btn-success"
+                                                                        type="button"
+                                                                        :disabled="!examType"
+                                                                    >
+                                                                        Print Permit
+                                                                    </button>
+                                                                    <small v-else class="text-white">-- Please Select Term First -- </small>
+                                                                </div>
+                                                        </div>
+
+                                                    </div>
                                                 </div>
                                             </div>
                                         </div>
+                                        <div class="tab-pane fade" id="pay" role="tabpanel" aria-labelledby="pay-tab">
+                                            <div class="mt-3 overflow-auto payment-history-container">
+
+                                                <div class="accordion accordion-flush" id="paymentAccordion">
+
+                                                    <div class="accordion-item payment-item"
+                                                        v-for="(c, index) in paymentDetails"
+                                                        :key="index">
+
+                                                        <h2 class="accordion-header">
+
+                                                            <button
+                                                                class="accordion-button collapsed payment-header"
+                                                                type="button"
+                                                                data-bs-toggle="collapse"
+                                                                :data-bs-target="'#payment-'+index"
+                                                                :aria-controls="'payment-'+index">
+
+                                                                <div class="payment-header-content">
+
+                                                                    <div>
+
+                                                                        <div class="receipt-label">
+                                                                            {{ c.acy_receipt == 1 ? 'PROVISIONAL RECEIPT' : 'OFFICIAL RECEIPT' }}
+                                                                        </div>
+
+                                                                        <div class="payment-title">
+                                                                            {{ c.acy_billtype == 1 ? 'Tuition Payment' : 'Miscellaneous Payment' }}
+                                                                        </div>
+
+                                                                        <div class="payment-date">
+                                                                            {{ formatDateTime(c.acy_datepaid) }}
+                                                                        </div>
+
+                                                                    </div>
+
+                                                                    <div class="me-4 payment-total">
+                                                                        {{ pesoConverter(c.acy_payment) }}
+                                                                    </div>
+
+                                                                </div>
+
+                                                            </button>
+
+                                                        </h2>
+
+                                                        <div
+                                                            :id="'payment-'+index"
+                                                            class="accordion-collapse collapse border-0 border-top border-black"
+                                                            data-bs-parent="#paymentAccordion" style="border-style: dashed !important;">
+
+                                                            <div class="accordion-body">
+
+                                                                <div class="payment-grid">
+
+                                                                    <div class="payment-field">
+                                                                        <label>Receipt Number</label>
+                                                                        <span>{{ c.acy_series }}</span>
+                                                                    </div>
+
+                                                                    <div class="payment-field">
+                                                                        <label>Payment Mode</label>
+
+                                                                        <span
+                                                                            class="payment-mode cash"
+                                                                            v-if="c.acy_mode==1">
+                                                                            Cash
+                                                                        </span>
+
+                                                                        <span
+                                                                            class="payment-mode bank"
+                                                                            v-if="c.acy_mode==2">
+                                                                            Bank Transfer
+                                                                        </span>
+
+                                                                        <span
+                                                                            class="payment-mode cheque"
+                                                                            v-if="c.acy_mode==3">
+                                                                            Cheque
+                                                                        </span>
+
+                                                                    </div>
+
+                                                                    <div class="payment-field">
+                                                                        <label>Cashier</label>
+                                                                        <span>{{ c.cashier_name }}</span>
+                                                                    </div>
+
+                                                                    <div class="payment-field">
+                                                                        <label>Description</label>
+
+                                                                        <span>
+                                                                            {{ c.acy_billtype == 1 ? 'Tuition Fee' : c.acf_desc }}
+                                                                        </span>
+
+                                                                    </div>
+
+                                                                </div>
+
+                                                                <div
+                                                                    class="payment-extra"
+                                                                    v-if="
+                                                                        c.acy_cheque_bank ||
+                                                                        c.acy_cheque_no ||
+                                                                        c.acy_transferred_bank ||
+                                                                        c.acy_bank_no
+                                                                    ">
+
+                                                                    <div class="extra-title">
+                                                                        Transaction Details
+                                                                    </div>
+
+                                                                    <div class="payment-grid">
+
+                                                                        <div
+                                                                            class="payment-field"
+                                                                            v-if="c.acy_cheque_bank">
+
+                                                                            <label>Bank</label>
+                                                                            <span>{{ c.acy_cheque_bank }}</span>
+
+                                                                        </div>
+
+                                                                        <div
+                                                                            class="payment-field"
+                                                                            v-if="c.acy_cheque_no">
+
+                                                                            <label>Reference / Cheque No.</label>
+                                                                            <span>{{ c.acy_cheque_no }}</span>
+
+                                                                        </div>
+
+                                                                        <div
+                                                                            class="payment-field"
+                                                                            v-if="c.acy_transferred_bank">
+
+                                                                            <label>Transferred To</label>
+                                                                            <span>{{ c.acy_transferred_bank }}</span>
+
+                                                                        </div>
+
+                                                                        <div
+                                                                            class="payment-field"
+                                                                            v-if="c.acy_bank_no">
+
+                                                                            <label>Account Number</label>
+                                                                            <span>{{ c.acy_bank_no }}</span>
+
+                                                                        </div>
+
+                                                                    </div>
+
+                                                                </div>
+
+                                                            </div>
+
+                                                        </div>
+
+                                                    </div>
+
+                                                </div>
+
+                                            </div>
+
+                                        </div>
                                     </div>
                                 </div>
+                            </div>
+                            <div class="d-flex flex-column justify-content-center align-items-center w-100 p-3 neu-card-inner" style="height: 770px;" v-else>
+                                <NeuLoader2 />
                             </div>
                         </div>
                         <div class="col-lg-9 col-md-12"  v-if="showPaymentModal">
@@ -1530,5 +2381,154 @@ const grandTotalScholarship = computed(() => {
     box-shadow:
         inset 3px 3px 6px rgba(0,0,0,.1),
         inset -3px -3px 6px white;
+}
+
+.payment-history-container{
+    height:700px;
+    padding-right:5px;
+}
+
+.payment-item{
+    margin-bottom:15px;
+    border-radius:14px !important;
+    overflow:hidden;
+    border:1px solid #e8e8e8 !important;
+    background:#fff;
+    box-shadow:0 3px 12px rgba(0,0,0,.05);
+}
+
+.payment-header{
+    background:#fff !important;
+    padding:18px 20px;
+    transition:.25s;
+}
+
+.payment-header:not(.collapsed){
+    background:#f7fbff !important;
+}
+
+.payment-header:hover{
+    background:#fafafa !important;
+}
+
+.payment-header:focus{
+    box-shadow:none;
+}
+
+.payment-header-content{
+    width:100%;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+}
+
+.receipt-label{
+    font-size:.72rem;
+    font-weight:700;
+    letter-spacing:1px;
+    color:#999;
+    margin-bottom:4px;
+}
+
+.payment-title{
+    font-size:1.05rem;
+    font-weight:700;
+    color:#2b2b2b;
+}
+
+.payment-date{
+    margin-top:4px;
+    font-size:.82rem;
+    color:#777;
+}
+
+.payment-total{
+    font-size:1.45rem;
+    font-weight:700;
+    color:#1fd894;
+    white-space:nowrap;
+}
+
+.accordion-body{
+    background:#fcfcfc;
+}
+
+.payment-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+    gap:18px;
+}
+
+.payment-field{
+    display:flex;
+    flex-direction:column;
+}
+
+.payment-field label{
+    font-size:.74rem;
+    color:#999;
+    margin-bottom:4px;
+    font-weight:600;
+    text-transform:uppercase;
+    letter-spacing:.5px;
+}
+
+.payment-field span{
+    font-size:.96rem;
+    font-weight:600;
+    color:#333;
+}
+
+.payment-mode{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    width:max-content;
+    padding:6px 14px;
+    border-radius:999px;
+    font-size:.78rem;
+    font-weight:700;
+}
+
+.payment-mode.cash{
+    background:#e9f8ef;
+    color:#15803d;
+}
+
+.payment-mode.bank{
+    background:#edf4ff;
+    color:#2563eb;
+}
+
+.payment-mode.cheque{
+    background:#fff5e6;
+    color:#d97706;
+}
+
+.payment-extra{
+    margin-top:25px;
+    padding-top:20px;
+    border-top:1px dashed #d8d8d8;
+}
+
+.extra-title{
+    font-size:.9rem;
+    font-weight:700;
+    margin-bottom:15px;
+    color:#555;
+}
+
+@media(max-width:768px){
+
+    .payment-header-content{
+        flex-direction:column;
+        align-items:flex-start;
+        gap:12px;
+    }
+
+    .payment-total{
+        font-size:1.25rem;
+    }
+
 }
 </style>

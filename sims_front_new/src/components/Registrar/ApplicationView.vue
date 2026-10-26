@@ -625,7 +625,7 @@ const hideModal = () => {
                 </div>
                 <div class="modal-body neu-bg">
                     <ApplicationModal v-if="showFormModal" :genderData="gender" :civilstatusData="civilstatus"
-                        :nationalityData="nationality" :regionData="region" :provinceData="province" :cityData="city"
+                        :nationalityData="nationality" :regionData="region" :provinceData="province" :cityData="city" :barangayData="barangay"
                         :formId="editId" :formMode="formMode" :countryData="country" :userdata="userData"/>
                 </div>
                 <div class="modal-footer d-flex justify-content-between">

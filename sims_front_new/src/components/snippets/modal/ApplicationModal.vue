@@ -467,6 +467,7 @@ const addAttainment = (type, data, index) =>{
 }
 
 const updateAddress =(type, code) =>{
+    // console.log(barangay.value)
     switch(type){
         
         case 'birth-city':

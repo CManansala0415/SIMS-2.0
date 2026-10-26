@@ -3075,6 +3075,41 @@ const getSubjectRate = async (mode, id, course) => {
     }
 }
 
+let studentassessment = {}
+const studentAssessment = async (data) => {
+    try {
+        await axios({
+            method: "POST",
+            url: 'api/student-assessment/',
+            data:data
+        }).then(async (results) => {
+            // console.log(results.data)s
+            studentassessment = results.data
+        })
+        return studentassessment
+    } catch (err) {
+        return err
+    }
+}
+
+let studentassessmentsoa = {}
+const studentAssessmentSOA = async (data) => {
+    try {
+        await axios({
+            method: "POST",
+            url: 'api/student-assessment-soa/',
+            data:data
+        }).then(async (results) => {
+            // console.log(results.data)s
+            studentassessmentsoa = results.data
+        })
+        return studentassessmentsoa
+    } catch (err) {
+        return err
+    }
+}
+
+
 export {
 
     getApplicant,
@@ -3259,6 +3294,8 @@ export {
     getTotalEnrollees,
     getOtherChargesDetails,
     addOtherChargesDetails,
-    getSubjectRate
+    getSubjectRate,
+    studentAssessment,
+    studentAssessmentSOA
 }
 

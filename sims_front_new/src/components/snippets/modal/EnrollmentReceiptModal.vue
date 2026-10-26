@@ -183,7 +183,7 @@ onMounted(async () => {
                             ).then(async (results1) => {
 
                                 // console.log(results1)
-                                getEnrollmentSchedule(curr, prog, grad, cour, enr_section.value, results1.ln_id).then((results2) => {
+                                getEnrollmentSchedule(curr, prog, grad, cour, enr_section.value, results1.ln_id, 'schedule').then((results2) => {
                                     scheduleData.value = results2.data
                                     // console.log(scheduleData.value)
                                     preloading.value = false
@@ -490,6 +490,7 @@ const dayMap = [
     { field: "sched_thurs", label: "Thursday", key: "thurs", order: 4 },
     { field: "sched_fri", label: "Friday", key: "fri", order: 5 },
     { field: "sched_sat", label: "Saturday", key: "sat", order: 6 },
+    { field: "sched_sun", label: "Sunday", key: "sun", order: 7 },
 ]
 
 // Format time like "0800","A" -> "08:00 AM"

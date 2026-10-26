@@ -135,7 +135,7 @@ onMounted(async () => {
                         })
 
                         getLaunchChecker(prog, sem, cour, grad, curr, enr_section.value).then(async (results3) => {
-                            getEnrollmentSchedule(curr, prog, grad, cour, enr_section.value, results3.ln_id).then((results4) => {
+                            getEnrollmentSchedule(curr, prog, grad, cour, enr_section.value, results3.ln_id, 'schedule').then((results4) => {
                                 scheduleData.value = results4.data
 
                                 // console.log(scheduleData.value)
