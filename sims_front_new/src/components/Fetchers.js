@@ -2825,11 +2825,11 @@ const getTotalCharges = async (curriculum, sem, program, course, gradelvl, secti
 }
 
 let getstudentaccount = {}
-const getStudentAccount = async (perid) => {
+const getStudentAccount = async (perid, enrid) => {
     try {
         await axios({
             method: "GET",
-            url: 'api/get-student-account/' + perid,
+            url: 'api/get-student-account/' + perid + '/' + enrid,
         }).then(async (results) => {
             // console.log(results.data)
             getstudentaccount = results.data
@@ -2857,11 +2857,11 @@ const getSettlementDetails = async (perid) => {
 }
 
 let getscholarshipdetails = {}
-const getScholarshipDetails = async (perid) => {
+const getScholarshipDetails = async (perid, enrid) => {
     try {
         await axios({
             method: "GET",
-            url: 'api/get-scholarship-details/' + perid,
+            url: 'api/get-scholarship-details/' + perid + '/' + enrid,
         }).then(async (results) => {
             // console.log(results.data)
             getscholarshipdetails = results.data
@@ -2890,11 +2890,11 @@ const addScholarshipDetails = async (data) => {
 }
 
 let getotherchargesdetails = {}
-const getOtherChargesDetails = async (perid) => {
+const getOtherChargesDetails = async (perid, enrid) => {
     try {
         await axios({
             method: "GET",
-            url: 'api/get-other-charges-details/' + perid,
+            url: 'api/get-other-charges-details/' + perid + '/' + enrid,
         }).then(async (results) => {
             // console.log(results.data)
             getotherchargesdetails = results.data
@@ -3109,6 +3109,25 @@ const studentAssessmentSOA = async (data) => {
     }
 }
 
+let getenrolleeid = {}
+const getEnrolleeID = async (perid) => {
+    try {
+        await axios({
+            method: "GET",
+            url: 'api/get-enrollee-id/',
+            params: {
+                per_id: perid,
+            }
+        }).then(async (results) => {
+            // console.log(results.data)
+            getenrolleeid = results.data
+        })
+        return getenrolleeid
+    } catch (err) {
+        return err
+    }
+}
+
 
 export {
 
@@ -3296,6 +3315,7 @@ export {
     addOtherChargesDetails,
     getSubjectRate,
     studentAssessment,
-    studentAssessmentSOA
+    studentAssessmentSOA,
+    getEnrolleeID,
 }
 

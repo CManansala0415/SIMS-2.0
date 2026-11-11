@@ -189,8 +189,8 @@ const recomputeAccountTotals = async () => {
     })
 
     const defaultsubjrate = await getSubjectRate(1)
-    console.log(defaultsubjrate)
-    console.log(filteredStudentAccount.value)
+    // console.log(defaultsubjrate)
+    // console.log(filteredStudentAccount.value)
     
     rows.forEach(item => {
         let computedLab = 0;

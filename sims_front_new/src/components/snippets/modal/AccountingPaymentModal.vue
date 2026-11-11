@@ -197,6 +197,7 @@ const loadData = () =>{
                             }).then(() => {
                                 // location.reload()
                                 loadData()
+                                checking.value=false
                             });
                         } else {
                             if (transact.data[0].acr_docstamp === 'underfined') {
@@ -207,6 +208,7 @@ const loadData = () =>{
                                 }).then(() => {
                                     // location.reload()
                                     loadData()
+                                    checking.value=false
                                 });
                             } else {
                                 !transact.data[0].acr_docstamp ? receiptType.value = 1 : receiptType.value = 2
@@ -694,7 +696,7 @@ const renderPayment = (paymentdata) => {
 </script>
 
 <template>
-    <div class="d-flex flex-column justify-content-center align-items-center w-100 p-3 neu-card-inner text-dim" style="height: 700px;">
+    <div class="d-flex flex-column justify-content-center align-items-center w-100 p-3 neu-card-inner text-dim" style="height: 770px;">
         <NeuLoader2 v-if="checking" />
         <div class="overflow-auto w-100 h-100" v-else>
             <ul class="nav nav-tabs" id="myTab" role="tablist">

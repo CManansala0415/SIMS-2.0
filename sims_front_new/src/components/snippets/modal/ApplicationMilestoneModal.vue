@@ -68,16 +68,18 @@ onMounted(async () => {
         }
 
         getArchiveMerge(studentID.value).then((results) => {
+            console.log(results)
             // milestoneCompData.value = results
-            milestoneCompLoading.value = false
             // group naten yung archive para makapag create ng headers to be looped
             milestoneCompHeader.value = results.filter((value, index, self) =>
                 index === self.findIndex((t) => t.arc_id === value.arc_id)
             );
             milestoneCompData.value = Object.groupBy(results, item => item.arc_id);
-            // console.log(milestoneCompData.value )
-            // console.log(milestoneCompHeader.value )
+            console.log(milestoneCompData.value )
+            console.log(milestoneCompHeader.value )
             preloading.value = false
+            milestoneCompLoading.value = false
+
 
         })
 
@@ -104,11 +106,11 @@ const viewType = ref(0)
 </script>
 
 <template>
-    <div class="d-flex flex-wrap w-100 ">
+    <div class="w-100">
         <div v-if="preloading" class="d-flex w-100 mt-4 justify-content-center align-content-center neu-bg">
             <NeuLoader2 />
         </div>
-        <div v-else class="container p-3 neu-bg">
+        <div v-else class="p-3 neu-bg">
             <div v-if="Object.keys(milestoneCompHeader).length" class="d-flex flex-column">
                 <div class="col-12 border-bottom">
                     <div class="p-3">
@@ -144,8 +146,8 @@ const viewType = ref(0)
                             </div>
                             <div class="border p-2 col-4">
                                 <div class="d-flex flex align-items-start">
-                                    <span class="fw-bold">Section: &nbsp;</span> {{ mtc.arc_section ?
-                                        mtc.arc_section : 'N/A' }}
+                                    <span class="fw-bold">Section: &nbsp;</span> {{ mtc.arc_section_subj ?
+                                        mtc.arc_section_subj : 'N/A' }}
                                 </div>
 
                             </div>

@@ -1355,7 +1355,10 @@ class RegistrarController extends Controller
     }
 
     public function updateEnrollment(Request $request)
-{
+    {
+    
+    DB::beginTransaction();
+    
     try {
 
         date_default_timezone_set('Asia/Manila');
@@ -1410,9 +1413,14 @@ class RegistrarController extends Controller
             $request->input('enr_id')
         );
 
-        $defaultrate = DB::table('def_subject_rate')
-                ->where('subjrate_status', 1)
-                ->where('subjrate_course', $request->input('enr_course'))
+        $defaultrate = DB::table('def_subject_rate as ds')
+                ->leftJoin('def_subject as s', 'ds.subjrate_subjid', '=', 's.subj_id') 
+                ->select(  
+                    'ds.*',
+                    's.subj_extra',
+                )
+                ->where('ds.subjrate_status', 1)
+                ->where('ds.subjrate_course', $request->input('enr_course'))
                 ->get();
 
         /*
@@ -1507,8 +1515,10 @@ class RegistrarController extends Controller
                 $item->tuitemp_subjcode = $ms->subj_code;
                 $item->tuitemp_subjid = $ms->mi_subjid;
 
-                $item->tuitemp_lec_price = $drate->subjrate_lec_rate ?? $ms->subj_lec_rate;
-                $item->tuitemp_lab_price = $drate->subjrate_lab_rate ?? $ms->subj_lab_rate;
+                // $item->tuitemp_lec_price = $drate->subjrate_lec_rate ?? $ms->subj_lec_rate;
+                // $item->tuitemp_lab_price = $drate->subjrate_lab_rate ?? $ms->subj_lab_rate;
+                $item->tuitemp_lec_price = $drate?->subjrate_lec_rate ?? $ms->subj_lec_rate;
+                $item->tuitemp_lab_price = $drate?->subjrate_lab_rate ?? $ms->subj_lab_rate;
 
                 $item->tuitemp_lec = $ms->subj_lec_units;
                 $item->tuitemp_lab = $ms->subj_lab_units;
@@ -1549,7 +1559,10 @@ class RegistrarController extends Controller
         $subjectsTotal = 0;
         $miscTotal = 0;
         $allMatched = true;
-
+        
+            $labtotal = 0;
+            $lectotal = 0;
+            
         foreach ($milestonedata as $ms) {
 
 
@@ -1594,6 +1607,7 @@ class RegistrarController extends Controller
             | COMPUTE USING TEMPLATE
             |--------------------------------------------------------------------------
             */
+
             if ($template) {
 
                 foreach (get_object_vars($template) as $key => $value) {
@@ -1612,15 +1626,19 @@ class RegistrarController extends Controller
                     $computedLab = $template->tuitemp_lab * 3;
                 }
 
-                if($drate){
-                    $total_price =((float) ($drate->subjrate_lec_rate ?? 0) + (float) ($drate->subjrate_lab_rate ?? 0));
-                }else{
-                    $total_price =
-                    ((float) ($template->tuitemp_lec_price ?? 0) * (float) ($template->tuitemp_lec ?? 0)) +
-                    ((float) ($template->tuitemp_lab_price ?? 0) * (float) ($computedLab ?? 0));
-                }
+                
+                    
+                $total_price =
+                ((float) ($template->tuitemp_lec_price ?? 0) * (float) ($template->tuitemp_lec ?? 0)) +
+                ((float) ($template->tuitemp_lab_price ?? 0) * (float) ($computedLab ?? 0));
+
+                
+                $lectotal += ((float) ($template->tuitemp_lec_price ?? 0) * (float) ($template->tuitemp_lec ?? 0)); 
+                $labtotal += ((float) ($template->tuitemp_lab_price ?? 0) * (float) ($computedLab ?? 0)); 
+                
 
                 $mergedItem->tuitemp_id = $template->tuitemp_id;
+                
             }
 
             /*
@@ -1642,12 +1660,24 @@ class RegistrarController extends Controller
                     $computedLab = $ms->subj_lab_units * 3;
                 }
 
+                // if($drate){
+
+                //     $total_price =((float) ($drate->subjrate_lec_rate ?? 0) + (float) ($drate->subjrate_lab_rate ?? 0));
+                    
+                //     $lectotal += (float) ($drate->subjrate_lec_rate ?? 0); 
+                //     $labtotal += (float) ($drate->subjrate_lab_rate ?? 0); 
+
+                // }else{
+
+                    $total_price =
+                        ((float) ($ms->subj_lec_rate ?? 0) * (float) ($ms->subj_lec_units ?? 0)) +
+                        ((float) ($ms->subj_lab_rate ?? 0) * (float) ($computedLab ?? 0));
+                    
+                    $lectotal += ((float) ($ms->subj_lec_rate ?? 0) * (float) ($ms->subj_lec_units ?? 0)); 
+                    $labtotal += ((float) ($ms->subj_lab_rate ?? 0) * (float) ($computedLab ?? 0)); 
+                    
+                // }
                 
-
-                $total_price =
-                    ((float) ($ms->subj_lec_rate ?? 0) * (float) ($ms->subj_lec_units ?? 0)) +
-                    ((float) ($ms->subj_lab_rate ?? 0) * (float) ($computedLab ?? 0));
-
                 $subjectsTotal += $total_price;
             }
 
@@ -1729,6 +1759,7 @@ class RegistrarController extends Controller
         $scholarship = DB::table('def_accounts_scholarship')
             ->where('sch_status', '=', 1)
             ->where('sch_personid', '=', $request->input('enr_personid'))
+            ->where('sch_enrid', '=', $request->input('enr_id'))
             ->get();
 
         foreach ($scholarship as $tp) {
@@ -1754,6 +1785,7 @@ class RegistrarController extends Controller
         $otherCharges = DB::table('def_accounts_other_charges')
             ->where('oth_status', '=', 1)
             ->where('oth_personid', '=', $request->input('enr_personid'))
+            ->where('oth_enrid', '=', $request->input('enr_id'))
             ->get();
 
         foreach ($otherCharges as $tp) {
@@ -1807,6 +1839,7 @@ class RegistrarController extends Controller
                 ->where('acs_status', '=', 1)
                 ->update([
                     'acs_amount' => $final,
+                    'acs_balance' => $final,
                     'acs_dateupdated' => $date,
                     'acs_updatedby' => $request->input('user_id'),
                 ]);
@@ -1845,8 +1878,11 @@ class RegistrarController extends Controller
         | RESPONSE
         |--------------------------------------------------------------------------
         */
+
+        DB::commit();
         return [
             'templatePricesData' => $templatePricesData,
+            'defaultratedata' => $defaultratedata,
             'milestonedata' => $milestonedata,
             'soa' => $soa,
             'message' => $msg,
@@ -1857,10 +1893,12 @@ class RegistrarController extends Controller
             'subjectsTotal' => $subjectsTotal,
             'miscTotal' => $miscTotal,
             'allMatched' => $allMatched,
+            'lectotal' => $lectotal,
+            'labtotal' => $labtotal,
         ];
 
     } catch (Exception $ex) {
-
+        DB::rollBack();
         return [
             'status' => 500,
             'msg' => $ex->getMessage(),
@@ -3904,7 +3942,7 @@ class RegistrarController extends Controller
             if($request->mode == 1){
                 DB::beginTransaction();
 
-                DB::table('def_enrollment')
+                DB::table('def_enrollment') 
                 ->where('enr_id', $request->enr_id)
                 ->delete();
 
@@ -3916,10 +3954,16 @@ class RegistrarController extends Controller
                 ->where('acs_enrid', $request->enr_id)
                 ->where('acs_status', 1)
                 ->update([
-                    'acs_status'      => 0,
+                    'acs_status'      => DB::raw('
+                        CASE
+                            WHEN acs_balance IS NULL AND acs_amount IS NULL THEN 3
+                            WHEN acs_balance = 0 THEN 2
+                            ELSE 0
+                        END
+                    '),
                     'acs_balance'     => DB::raw("
                         CASE
-                             WHEN acs_balance IS NULL
+                            WHEN acs_balance IS NULL
                             THEN acs_amount
                             ELSE acs_balance
                         END
@@ -4199,6 +4243,8 @@ class RegistrarController extends Controller
         ->leftJoin('server_archive_persons as sp', 'sj.arc_archiveid', '=', 'sp.arc_subjects') 
         ->select(  
                     'sj.*',
+                    'sj.arc_section as arc_section_subj',
+                    'sp.arc_section as arc_section_per',
                     'sp.*',
         )
         ->orderBy('sj.arc_takenid')
@@ -4538,6 +4584,15 @@ class RegistrarController extends Controller
         }
 
         return $gradelvl;
+    }
+
+    public function getEnrolleeID(Request $params)
+    {
+        $enrollment = DB::table('def_enrollment')
+            ->where('enr_personid', $params->per_id)
+            ->get();
+
+        return $enrollment;
     }
     
     

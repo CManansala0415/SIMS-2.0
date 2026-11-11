@@ -1048,7 +1048,7 @@ const getNoPrint = (data) =>{
                                                                     Subjects
                                                                 </button>
 
-                                                                <button
+                                                                <button 
                                                                     tabindex="-1"
                                                                     title="Drop Student"
                                                                     @click="dropStudent(stud.enr_id, 1,'Drop')"

@@ -930,10 +930,11 @@ class FinanceController extends Controller
             ];
     }
 
-    public function getStudentAccount($id){
+    public function getStudentAccount($perid, $enrid){
         try {
             $query1 = DB::table('def_accounts_settlement')
-            ->where('acs_personid', '=' , $id)
+            ->where('acs_personid', '=' , $perid)
+            // ->where('acs_enrid', '=' , $enrid)
             ->get();
 
             $query2 = DB::table('def_accounts_student as das')
@@ -964,7 +965,8 @@ class FinanceController extends Controller
                 'section.sec_name as section_name', 
                 \DB::raw("CONCAT_WS(' ', person.per_firstname, person.per_middlename, person.per_lastname, person.per_suffixname) AS fullname")
             )
-            ->where('das.soa_personid', '=' , $id)
+            ->where('das.soa_personid', '=' , $perid)
+            // ->where('das.soa_enrid', '=' , $enrid)
             ->get();
 
             $query1 && $query2? $status = 200 : $status = 500;
@@ -1061,12 +1063,13 @@ class FinanceController extends Controller
         return $settlement;
     }
 
-    public function getScholarshipDetails($id)
+    public function getScholarshipDetails($perid, $enrid)
     {
         // raw
         $scholarship1 = DB::table('def_accounts_scholarship')
                           ->where('sch_status', '=',  1)
-                          ->where('sch_personid', '=',  $id)
+                          ->where('sch_personid', '=',  $perid)
+                          ->where('sch_enrid', '=',  $enrid)
                           ->get();
 
         // joined
@@ -1080,7 +1083,8 @@ class FinanceController extends Controller
 
         )
         ->where('sch.sch_status', '=',  1)
-        ->where('sch.sch_personid', '=',  $id)
+        ->where('sch.sch_personid', '=',  $perid)
+        ->where('sch_enrid', '=',  $enrid)
         ->get();
 
          return [
@@ -1139,12 +1143,13 @@ class FinanceController extends Controller
         }
     }
 
-    public function getOtherChargesDetails($id)
+    public function getOtherChargesDetails($perid, $enrid)
     {
         // raw
         $otherCharges1 = DB::table('def_accounts_other_charges')
                           ->where('oth_status', '=',  1)
-                          ->where('oth_personid', '=',  $id)
+                          ->where('oth_personid', '=',  $perid)
+                          ->where('oth_enrid', '=',  $enrid)
                           ->get();
 
         // joined
@@ -1157,7 +1162,8 @@ class FinanceController extends Controller
             \DB::raw('CONCAT_WS(" ", emp.emp_firstname, emp.emp_lastname) AS addedby_name')
         )
         ->where('oth.oth_status', '=',  1)
-        ->where('oth.oth_personid', '=',  $id)
+        ->where('oth.oth_personid', '=',  $perid)
+        ->where('oth.oth_enrid', '=',  $enrid)
         ->get();
 
          return [
@@ -1246,6 +1252,7 @@ class FinanceController extends Controller
                                 'oth_type' => $request->input('oth_type'),
                                 'oth_personid' => $request->input('oth_personid'),
                                 'oth_acsid' => $request->input('oth_acsid'),
+                                'oth_enrid' => $request->input('oth_enrid'),
                                 'oth_updatedby' => $request->input('soa_user'),
                                 'oth_dateupdated' => $date,
                             ]);
@@ -1296,6 +1303,7 @@ class FinanceController extends Controller
                                 'oth_personid' => $request->input('oth_personid'),
                                 'oth_addedby' => $request->input('soa_user'),
                                 'oth_acsid' => $request->input('oth_acsid'),
+                                'oth_enrid' => $request->input('oth_enrid'),
                                 'oth_dateadded' => $date,
                             ]);
                         break;
@@ -1391,16 +1399,18 @@ class FinanceController extends Controller
         DB::beginTransaction();
 
         try {
-            DB::commit();
-            
             $query = DB::table('def_accounts_settlement')
             ->where('acs_id', '=', $request->input('acs_id'))
             ->where('acs_enrid', '=', $request->input('acs_enrid'))
             ->update([
                 'acs_balance' => $request->input('final_bill'),
-                'acs_updatedby' => $request->input('user'),
-                'acs_dateupdated' => $date,
+                'acs_forwarded' => $request->input('forwarded_balance'),
+                'acs_assessedby' => $request->input('user'),
+                'acs_dateassessed' => $date,
+                'acs_assessed' => 1,
             ]); 
+            
+            DB::commit();
 
             return [
                 'data' => $request->all(),
@@ -1417,6 +1427,7 @@ class FinanceController extends Controller
             ];
         }   
     }
+
 
     
 }

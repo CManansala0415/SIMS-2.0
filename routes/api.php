@@ -61,6 +61,7 @@ Route::middleware(['auth:sanctum'])->get('/get-enrollment/{personid}', [Registra
 Route::middleware(['auth:sanctum'])->post('/delete-enrollment', [RegistrarController::class,'deleteEnrollment']);
 Route::middleware(['auth:sanctum'])->post('/enroll-applicant', [RegistrarController::class,'enrollApplicant']);
 Route::middleware(['auth:sanctum'])->get('/get-enrollment-schedule/{curr}/{prog}/{grad}/{cour}/{sec}/{lnid}/{mode}/{empid}', [RegistrarController::class,'getEnrollmentSchedule']);
+Route::middleware(['auth:sanctum'])->get('/get-enrollee-id', [RegistrarController::class,'getEnrolleeID']);
 
 
 Route::middleware(['auth:sanctum'])->get('/get-student/{limit}/{offset}/{search}', [RegistrarController::class,'getStudent']);
@@ -140,15 +141,16 @@ Route::middleware(['auth:sanctum'])->get('/get-accounts-tuition-template/{id}', 
 Route::middleware(['auth:sanctum'])->get('/get-accounts-subjects/{course}/{gradelvl}/{sem}/{curr}', [FinanceController::class,'getSubjectsFromRegistrar']);
 Route::middleware(['auth:sanctum'])->get('/get-charge-header/{curriculum}/{sem}/{program}/{course}/{gradelvl}/{section}', [FinanceController::class,'getChargesTemplateHeader']);
 Route::middleware(['auth:sanctum'])->get('/get-charge-total/{curriculum}/{sem}/{program}/{course}/{gradelvl}/{section}/{enrid}/{personid}', [FinanceController::class,'getTotalCharges']);
-Route::middleware(['auth:sanctum'])->get('/get-student-account/{id}', [FinanceController::class,'getStudentAccount']);
+Route::middleware(['auth:sanctum'])->get('/get-student-account/{perid}/{enrid}', [FinanceController::class,'getStudentAccount']);
 Route::middleware(['auth:sanctum'])->get('/get-settlement-details/{id}', [FinanceController::class,'getSettlementDetails']);
-Route::middleware(['auth:sanctum'])->get('/get-scholarship-details/{id}', [FinanceController::class,'getScholarshipDetails']);
+Route::middleware(['auth:sanctum'])->get('/get-scholarship-details/{perid}/{enrid}', [FinanceController::class,'getScholarshipDetails']);
 Route::middleware(['auth:sanctum'])->post('/add-scholarship-details', [FinanceController::class,'addScholarshipDetails']);
-Route::middleware(['auth:sanctum'])->get('/get-other-charges-details/{id}', [FinanceController::class,'getOtherChargesDetails']);
+Route::middleware(['auth:sanctum'])->get('/get-other-charges-details/{perid}/{enrid}', [FinanceController::class,'getOtherChargesDetails']);
 Route::middleware(['auth:sanctum'])->post('/add-other-charges-details', [FinanceController::class,'addOtherChargesDetails']);
 Route::middleware(['auth:sanctum'])->get('/get-subject-rate', [FinanceController::class,'getSubjectRate']);
 Route::middleware(['auth:sanctum'])->post('/student-assessment', [FinanceController::class,'studentAssessment']);
 Route::middleware(['auth:sanctum'])->post('/student-assessment-soa', [FinanceController::class,'studentAssessmentSOA']);
+
 
 Route::middleware(['auth:sanctum'])->post('/add-clinical-students', [ClinicController::class,'addStudentClinicalRecord']);
 Route::middleware(['auth:sanctum'])->post('/add-clinical-employee', [ClinicController::class,'addEmployeeClinicalRecord']);

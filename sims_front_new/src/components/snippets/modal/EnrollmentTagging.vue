@@ -108,8 +108,8 @@ onMounted(async () => {
         })
  
         getEnrollment(studentData.value.per_id).then((results) => {
-            console.log(studentData.value.per_id)
-            console.log(results)
+            // console.log(studentData.value.per_id)
+            // console.log(results)
             enrolleeData.value = results
             let curr = enrolleeData.value[0].enr_curriculum
             let prog = enrolleeData.value[0].enr_program
@@ -145,7 +145,7 @@ onMounted(async () => {
                     }
                     
                     getSectionSlot(enr_section.value)
-                    console.log(e)
+                    // console.log(e)
 
                 })
                 
@@ -397,7 +397,7 @@ const saveData = async () => {
                                 icon: "success"
                             }).then(()=>{
                                 Swal.close()
-                                // location.reload()
+                                location.reload()
                             });
                         }else{
                             Swal.fire({

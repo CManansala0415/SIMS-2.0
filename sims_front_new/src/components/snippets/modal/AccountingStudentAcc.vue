@@ -3,7 +3,7 @@ import { ref, computed, onMounted, watch } from "vue"
 import AccountingPaymentModal from "../modal/AccountingPaymentModal.vue"
 import { getStudentAccount, getPaymentDetails, getScholarshipDetails, getDemograph, getOtherChargesDetails, getSubjectRate, studentAssessment,
     getAccountsFee,
-    dateFormatterWord, studentAssessmentSOA
+    dateFormatterWord, studentAssessmentSOA, getEnrolleeID
  } from "../../Fetchers.js"
 import { pesoConverter,formatDateTime, pdfGenerator, pdfAutoPrint } from "../../Generators.js"
 import NeuLoader2 from "../loaders/NeuLoader2.vue"
@@ -49,6 +49,7 @@ const totalFixedOtherCharges = ref(0)
 const totalPercentOtherCharges = ref(0)
 const totalDiscount = ref(0)
 const grandTotal = ref(0)
+const forwardedBalance = ref(0)
 const totalTuition = ref(0)
 const prelimAmount = ref(0)
 const midtermAmount = ref(0)
@@ -75,6 +76,7 @@ const fees = ref([])
 const paymentDetails = ref([])
 const amountOld = ref(0)
 const oldBalance = ref(0)
+const accountRes = ref([])
 
 const resetSOAData = () => {
     totalPayment.value = 0
@@ -88,6 +90,7 @@ const resetSOAData = () => {
     totalPercentOtherCharges.value = 0
     totalDiscount.value = 0
     grandTotal.value = 0
+    forwardedBalance.value = 0
     totalTuition.value = 0
     prelimAmount.value = 0
     midtermAmount.value = 0
@@ -135,80 +138,73 @@ onMounted(async () => {
     await loadData()
 })
 
-const loadData = async ()=>{
-
+const booter = async () => {
     getAccountsFee().then((res)=>{ 
         fees.value = res.data
-        // fees.value = res.data.map((e)=>{
-        //     return{
-        //         soa_desc : e.acf_desc,
-        //         soa_itemid : e.acf_id,
-        //         soa_price : e.acf_price,
-        //         soa_quantity : 0,
-        //         soa_personid : null,
-        //         soa_enrid : null,
-        //         soa_curriculum : null,
-        //         soa_quarter : null,
-        //         soa_program : null,
-        //         soa_course : null,
-        //         soa_gradelvl : null,
-        //         soa_section : null,
-        //         soa_acsid : null,
-        //         soa_actid : null,
-        //     }
-        // })
-        
     })
 
     getDemograph().then((res)=>{ // load the address first to maintain time
         demograph.value = res
     })
 
-    const [accountRes, scholarshipRes, otherChargesRes] = await Promise.all([
-        getStudentAccount(personID.value),
-        getScholarshipDetails(personID.value),
-        getOtherChargesDetails(personID.value)
-    ])
+}
+const loadData = async ()=>{
+     try {
+        await booter().then(() => {
+            getStudentAccount(personID.value).then((res)=>{ // load the address first to maintain time
+                accountRes.value = res
 
-    scholarshipDetails.value = scholarshipRes.joined.map(e => ({
-        ...e,
-        sch_total: e.sch_type == 1 ? e.sch_value / 100 : e.sch_value
-    }))
+                if (accountRes.value.student_account.length === 0) {
+                    Swal.fire({
+                        title: "No Billing Items Found",
+                        text: "This student has no billing items, please check the enrollment status.",
+                        icon: "warning",
+                        confirmButtonText: "Ok, Got it!"
+                    }).then(() => {
+                        Swal.close()
+                        preLoading.value = false
+                    });
 
-    otherChargesDetails.value = otherChargesRes.joined.map(e => ({
-        ...e,
-        oth_total: e.oth_type == 2 ? e.oth_value / 100 : e.oth_value
-    }))
+                }else{
+                    studentAccounts.value = groupByAcsIdArray(accountRes.value.student_account)
+                    // studentAccounts.value = groupByAcsIdArray(
+                    //     accountRes.value.student_account,
+                    //     accountRes.value.student_settlement
+                    // )
+                    
+                    studentSettlements.value = accountRes.value.student_settlement || []
+                    selectedAcsId.value = studentAccounts.value[Object.keys(studentAccounts.value).length-1].soa_acsid ? studentAccounts.value[Object.keys(studentAccounts.value).length-1].soa_acsid : ''
+                    studentAccountSubjects.value = accountRes.value.student_account.filter((e)=>{
+                        if(e.soa_subjid != null){
+                            return e
+                        }
+                    })
 
-    // console.log(accountRes)
-    // console.log(scholarshipRes)
-    // console.log(otherChargesDetails.value)
-    // console.log(scholarshipDetails.value)
-    
-    if (accountRes.student_account.length === 0) {
-        Swal.fire({
-            title: "No Billing Items Found",
-            text: "This student has no billing items, please check the enrollment status.",
-            icon: "warning",
-            confirmButtonText: "Ok, Got it!"
-        }).then(() => {
-            Swal.close()
-            preLoading.value = false
-        });
+                    
+                    // get yung enrollee id nung latest account and first item sa list
+                    var account = studentAccounts.value.find(
+                        a => a.soa_acsid == selectedAcsId.value
+                    );
 
-    }else{
-        studentAccounts.value = groupByAcsIdArray(accountRes.student_account)
-        studentSettlements.value = accountRes.student_settlement || []
-        selectedAcsId.value = studentAccounts.value[Object.keys(studentAccounts.value).length-1].soa_acsid ? studentAccounts.value[Object.keys(studentAccounts.value).length-1].soa_acsid : ''
-        studentAccountSubjects.value = accountRes.student_account.filter((e)=>{
-            if(e.soa_subjid != null){
-                return e
-            }
+                    if (account && account.items.length > 0) {
+                        enrolleeID.value = account.items[0].soa_enrid;
+                    }
+                    loadAccount()
+                }
+            })
         })
-
-        loadAccount()
     }
-
+    catch (err) {
+        Swal.fire({
+            icon: "error",
+            title: "Oops...",
+            text: "Something went wrong!",
+            footer: '<a href="#" disabled>Have you checked your internet connection?</a>'
+        }).then(() => {
+            preLoading.value = false
+            emit('doneLoading', false)
+        });
+    }
 }
 
 const groupByAcsIdArray = (rows) => {
@@ -225,13 +221,53 @@ const groupByAcsIdArray = (rows) => {
         items
     }))
 }
+// group kasama yung blank items
+// const groupByAcsIdArray = (accounts, settlements) => {
+//     const map = {}
+
+//     // Group account rows by soa_acsid
+//     accounts.forEach(account => {
+//         const key = account.soa_acsid
+
+//         if (!map[key]) map[key] = []
+//         map[key].push(account)
+//     })
+
+//     // Create a group for every settlement
+//     return settlements.map(settlement => ({
+//         soa_acsid: settlement.acs_id,
+//         items: map[settlement.acs_id] ?? []
+//     }))
+// }
 
 
 const subjectsOnly = ref([])
 const miscOnly = ref([])
 const deductionOnly = ref([])
 const loadAccount = async () =>{
+    assessing.value = true
+    enrolleeID.value = selectedAcsId.value // since magkamukha naman sila
+    const [scholarshipRes, otherChargesRes] = await Promise.all([
+        getScholarshipDetails(personID.value, enrolleeID.value),
+        getOtherChargesDetails(personID.value, enrolleeID.value)
+    ])
+
     
+
+    forwardedBalance.value = accountRes.value.student_settlement.reduce((total, e) => {
+        return total + parseFloat(e.acs_balance || 0);
+    }, 0);
+
+    scholarshipDetails.value = scholarshipRes.joined.map(e => ({
+        ...e,
+        sch_total: e.sch_type == 1 ? e.sch_value / 100 : e.sch_value
+    }))
+
+    otherChargesDetails.value = otherChargesRes.joined.map(e => ({
+        ...e,
+        oth_total: e.oth_type == 2 ? e.oth_value / 100 : e.oth_value
+    }))
+
     let data1 = studentSettlements.value.filter((e)=>{
         if(e.acs_id == selectedAcsId.value){
             return e
@@ -257,7 +293,11 @@ const loadAccount = async () =>{
     selectedAccountHeader.value = filteredStudentAccount.value[0]
     enrolleeID.value = selectedAccountHeader.value.soa_enrid
     studentAccount.value = filteredStudentAccount.value
-    soaStatus.value = studentAccount.value.some(i => i.soa_status === 3)
+    // soaStatus.value = studentAccount.value.some(i => i.soa_status === 3)
+
+    soaStatus.value = studentSettlements.value.find(e =>
+        e.acs_id == selectedAcsId.value
+    )?.acs_status;
 
     amountOld.value = studentSettlements.value[0].acs_amount
     oldBalance.value = studentSettlements.value[0].acs_balance
@@ -326,6 +366,7 @@ const loadAccount = async () =>{
     filteredItemsMisc.value = fees.value
     await recomputeAccountTotals()
     // preLoading.value = false
+    
 }
 
 
@@ -354,7 +395,7 @@ const recomputeAccountTotals = async () => {
     })
 
     const defaultsubjrate = await getSubjectRate(1)
-    // console.log(defaultsubjrate)
+    console.log(defaultsubjrate)
     // console.log(filteredStudentAccount.value)
     
     rows.forEach(item => {
@@ -398,7 +439,7 @@ const recomputeAccountTotals = async () => {
     totalDiscount.value = subtotal * totalPercentDiscount.value + totalFixedDiscount.value
     totalCharges.value = totalTuition.value + (totalTuition.value * totalPercentOtherCharges.value) + totalFixedOtherCharges.value
     totalTuition.value = subtotal - totalDiscount.value
-    grandTotal.value = (totalTuition.value + totalCharges.value) - totalPayment.value
+    grandTotal.value = (totalTuition.value + totalCharges.value + forwardedBalance.value) - totalPayment.value
 
     prelimAmount.value =
     midtermAmount.value =
@@ -446,6 +487,7 @@ const subtractPayments = () => {
     finalBalanceAmount.value = final_change
 
     preLoading.value = false
+    assessing.value = false
 }
 
 
@@ -481,6 +523,8 @@ const resetTotals = () => {
 
 const enrolleeID = ref('')
 const settlement = (mode) => {
+    // window.stop()
+
     studentPayment.value = []
     let x = {
         acs_id: selectedAccountHeader.value.soa_acsid,
@@ -500,8 +544,8 @@ const settlement = (mode) => {
     // console.log(selectedAccountHeader.value)
     // console.log(studentPayment.value)
 
-    showPaymentModal.value = !showPaymentModal.value
-    if (!showPaymentModal.value) window.stop()
+    showModule.value = 2
+    hideButton.value = 1
 }
 
 
@@ -737,7 +781,7 @@ const updateStatement = (data, mode, type) => {
                     oth_type: othersType.value,
                     oth_value: othersValue.value,
                     oth_acsid: miscOnly.value[0].soa_acsid,
-                    oth_enrid: miscOnly.value[0].soa_enrid,
+                    oth_enrid: subjectsOnly.value[0].soa_enrid,
                     oth_personid: miscOnly.value[0].soa_personid
                 }
             }
@@ -886,9 +930,9 @@ const saveAssess = (data) =>{
                     });
                 }
                 
-                showAddItems.value = false
                 resetSOAData()
                 loadData()
+
             })
         }
     })
@@ -970,6 +1014,7 @@ const assessSOA = async () =>{
 
         var data = {
             final_bill :  rounded_bill,
+            forwarded_balance :  forwardedBalance.value,
             acs_id: selectedAcsId.value,
             acs_enrid: enrolleeID.value,
             user: userID.value
@@ -977,7 +1022,6 @@ const assessSOA = async () =>{
 
         studentAssessmentSOA(data).then((res)=>{
             assessing.value = false
-            console.log(res.data)
         })
     })
    
@@ -994,6 +1038,49 @@ const getTotalLab = (lab, price, unit) => {
 
     return total_lab * (Number(price) || 0);
 };
+
+
+const loadingKeepItems = ref(false)
+const showModule = ref(1)
+const hideButton = ref(0)
+const showKeeps = (mode) =>{
+  
+    // if(mode == 1){ // means changes saved needs to fetch these again
+    //     preLoading.value = true
+    //     resetSOAData()
+    //     loadData()
+    // }
+
+    showModule.value = 3
+    hideButton.value = 1
+
+}
+
+const antiBrute = () =>{
+    window.stop()
+}
+
+const getAccountStatus = (status) => {
+    const statuses = {
+        0: 'Dropped / Official',
+        1: 'Active',
+        2: 'Completed',
+        3: 'Dropped / Unofficial'
+    }
+
+    return statuses[status] ?? 'Unknown'
+}
+
+const getAccountStatusClass = (status) => {
+    const statuses = {
+        0: 'fw-bold text-end text-danger',
+        1: 'fw-bold text-end text-primary',
+        2: 'fw-bold text-end text-success',
+        3: 'fw-bold text-end text-warning'
+    }
+
+    return statuses[status] ?? 'Unknown'
+}
 
 </script>
 
@@ -1019,7 +1106,7 @@ const getTotalLab = (lab, price, unit) => {
 
                                 <option v-for="group in studentAccounts" :key="group.soa_acsid" :value="group.soa_acsid">
                                     Account Set #{{ group.soa_acsid }}
-                                    ({{ group.items.length }} items)
+                                    <!-- ({{ group.items[0].soa_enrid }} items) -->
                                 </option>
 
                             </select>
@@ -1028,41 +1115,59 @@ const getTotalLab = (lab, price, unit) => {
                             <div class="account-note">
                                 <i class="fas fa-info-circle"></i>
                                 <div class="row">
-                                    <div class="col-lg-6 col-md-12">
-                                        <strong>Account Selection Notice</strong>
+                                    <div v-if="soaStatus == 3" class="col-lg-6 col-md-12">
+                                        <strong class="text-danger">Outstanding Balance</strong>
                                         <p>
-                                            Please select an account from the dropdown list to view all existing accounts 
-                                            associated with this student. The latest account will be automatically selected 
-                                            and displayed by default.
+                                            This student leave without notice during the academic term, and this account still has an outstanding balance.
+                                            Please either settle the remaining balance or forward the outstanding amount
+                                            to the student's latest account before proceeding.
+                                        </p>
+                                    </div>
+                                    <div v-if="soaStatus == 0 " class="col-lg-6 col-md-12">
+                                        <strong class="text-warning">Outstanding Balance / Dropped</strong>
+                                        <p>
+                                            This student was officially dropped during the academic term, and this account still has an outstanding balance.
+                                            Please either settle the remaining balance or forward the outstanding amount
+                                            to the student's latest account before proceeding.
+                                        </p>
+                                    </div>
+
+                                    <div v-else-if="soaStatus == 2" class="col-lg-6 col-md-12">
+                                        <strong class="text-success">Account Fully Settled</strong>
+                                        <p>
+                                            This account has been fully paid and settled. The student successfully completed the academic term,
+                                            and no outstanding balance remains for this account.
+                                        </p>
+                                    </div>
+
+                                    <div v-else class="col-lg-6 col-md-12">
+                                        <strong class="text-primary">Active Account</strong>
+                                        <p>
+                                            Select an account from the list to view its Statement of Account, payment history, and current balance.
+                                            The student's most recent account is automatically selected and displayed by default.
                                         </p>
                                     </div>
                                     <div class="col-lg-6 col-md-12 ">
                                         <div class="h-100 d-flex justify-content-end align-items-center fw-bold fs-5" v-if="grandTotal > 0">
-                                            <!-- Alert if the account is not settled -->
-                                            <div v-if="soaStatus" class="alert alert-warning w-100" role="alert">
-                                                <span class="small-font">Account Not Settled!</span><br/>
-                                                <span class="small-font fw-medium">
-                                                This student was dropped during academic days and has a remaining balance!
-                                                </span>
-                                            </div>
-
-                                            <div class="d-flex justify-content-end">
+                                            <div class="d-flex justify-content-end gap-2 w-75">
                                                 <!-- Add Payment button only in mode 2 -->
-                                                <button v-if="modeID === 1 && !showPaymentModal && !assessing" type="button" @click="settlement(true)"
-                                                    class="neu-btn neu-blue p-3">
-                                                    <font-awesome-icon icon="fa-solid fa-cash-register"/> Add By Pass Payment
+                                                <button v-if="modeID === 1 && showModule == 1 && hideButton == 0" type="button" @click="settlement(true)"
+                                                    class="neu-btn neu-blue w-100 p-2">
+                                                    <font-awesome-icon icon="fa-solid fa-cash-register"/> By-Pass Payment
                                                 </button>
-
-                                                <button v-if="showPaymentModal" class="neu-btn neu-orange p-3" @click="settlement">
-                                                    <font-awesome-icon icon="fa-solid fa-rotate-left"/> Return to Statement
+                                                <button v-if="modeID === 1 && showModule == 1 && hideButton == 0" type="button" @click="showKeeps(0)"
+                                                    class="neu-btn neu-green w-100 p-2">
+                                                    <font-awesome-icon icon="fa-solid fa-money-bill"/> View Accounts
                                                 </button>
-
-                                                <button v-if="modeID === 2 && !showPaymentModal" type="button" @click="settlement(false)"
-                                                    class="neu-btn neu-blue p-3">
+                                                <button v-if="modeID === 2 && showModule == 1 && hideButton == 0" type="button" @click="settlement(false)"
+                                                    class="neu-btn neu-blue p-2">
                                                     <font-awesome-icon icon="fa-solid fa-cash-register"/> Add Payment
                                                 </button>
+
+                                                <button v-if="hideButton == 1" class="neu-btn neu-orange p-2 w-50" @click="showModule = 1, hideButton = 0, antiBrute()">
+                                                    <font-awesome-icon icon="fa-solid fa-rotate-left"/> Return to Statement
+                                                </button>
                                             </div>
-                                           
                                         </div>
                                     </div>
                                 </div>
@@ -1072,14 +1177,14 @@ const getTotalLab = (lab, price, unit) => {
                 </div>
             </div>
 
-            <div class="mt-3 w-100 neu-card p-4 text-start">
+            <div class="mt-3 mb-3 w-100 neu-card p-4 text-start">
 
                 <h6 class="mb-2 small-text">Account Assessment / Breakdown</h6>
                 <hr/>
                 <div class="mt-2">
                     <div class="row w-100">
-                        <div class="col-lg-3 col-md-12 mb-md-3" style="height: 700px;">
-                            <div class=" p-3 h-100">
+                        <div class="col-lg-3 col-md-12 mb-md-3" >
+                            <div class="p-3 h-100" v-if="!assessing">
 
                                 <!-- PROFILE IMAGE -->
                                 <div class="text-center mb-3">
@@ -1185,34 +1290,37 @@ const getTotalLab = (lab, price, unit) => {
                                 </div>
 
                             </div>
+                            <div class="d-flex justify-content-center p-3 h-100" v-else>
+                                <p class="fw-bold">Loading Please Wait...</p>
+                            </div>
                         </div>
-                        <div class="col-lg-9 col-md-12"  v-if="!showPaymentModal">
+                        <div class="col-lg-9 col-md-12"  v-if="showModule == 1">
                             <div class="d-flex flex-column w-100 p-3 neu-card-inner" v-if="!assessing">
                                 <div>
                                     <ul class="nav nav-tabs" id="myTab" role="tablist">
                                         <li class="nav-item" role="presentation" @click="tabMode = 1">
-                                            <button class="nav-link active" id="subjects-tab" data-bs-toggle="tab" data-bs-target="#subjects" type="button" role="tab" aria-controls="subjects" aria-selected="true">Subjects</button>
+                                            <button class="nav-link text-dark active" id="subjects-tab" data-bs-toggle="tab" data-bs-target="#subjects" type="button" role="tab" aria-controls="subjects" aria-selected="true">Subjects</button>
                                         </li>
                                         <li class="nav-item" role="presentation" @click="tabMode = 2">
-                                            <button class="nav-link" id="misc-tab" data-bs-toggle="tab" data-bs-target="#misc" type="button" role="tab" aria-controls="misc" aria-selected="false">Miscellaneous</button>
+                                            <button class="nav-link text-dark" id="misc-tab" data-bs-toggle="tab" data-bs-target="#misc" type="button" role="tab" aria-controls="misc" aria-selected="false">Miscellaneous</button>
                                         </li>
                                         <li class="nav-item" role="presentation" @click="tabMode = 3">
-                                            <button class="nav-link" id="others-tab" data-bs-toggle="tab" data-bs-target="#others" type="button" role="tab" aria-controls="others" aria-selected="false">Other Charges</button>
+                                            <button class="nav-link text-dark" id="others-tab" data-bs-toggle="tab" data-bs-target="#others" type="button" role="tab" aria-controls="others" aria-selected="false">Other Charges</button>
                                         </li>
                                         <li class="nav-item" role="presentation" @click="tabMode = 4">
-                                            <button class="nav-link" id="deduc-tab" data-bs-toggle="tab" data-bs-target="#deduc" type="button" role="tab" aria-controls="deduc" aria-selected="false">Deductions</button>
+                                            <button class="nav-link text-dark" id="deduc-tab" data-bs-toggle="tab" data-bs-target="#deduc" type="button" role="tab" aria-controls="deduc" aria-selected="false">Deductions</button>
                                         </li>
                                         <li class="nav-item" role="presentation" @click="tabMode = 5">
-                                            <button class="nav-link" id="scho-tab" data-bs-toggle="tab" data-bs-target="#scho" type="button" role="tab" aria-controls="scho" aria-selected="false">Scholarships</button>
+                                            <button class="nav-link text-dark" id="scho-tab" data-bs-toggle="tab" data-bs-target="#scho" type="button" role="tab" aria-controls="scho" aria-selected="false">Scholarships</button>
                                         </li>
                                         <li class="nav-item" role="presentation" @click="tabMode = 0">
-                                            <button class="nav-link" id="sum-tab" data-bs-toggle="tab" data-bs-target="#sum" type="button" role="tab" aria-controls="sum" aria-selected="false">Total Summary</button>
+                                            <button class="nav-link text-dark" id="sum-tab" data-bs-toggle="tab" data-bs-target="#sum" type="button" role="tab" aria-controls="sum" aria-selected="false">Total Summary</button>
                                         </li>
                                         <li class="nav-item" role="presentation" @click="tabMode = 0">
-                                            <button class="nav-link" id="permit-tab" data-bs-toggle="tab" data-bs-target="#permit" type="button" role="tab" aria-controls="permit" aria-selected="false">Permit / Terms</button>
+                                            <button class="nav-link text-dark" id="permit-tab" data-bs-toggle="tab" data-bs-target="#permit" type="button" role="tab" aria-controls="permit" aria-selected="false">Permit / Terms</button>
                                         </li>
                                         <li class="nav-item" role="presentation" @click="tabMode = 0">
-                                            <button class="nav-link" id="pay-tab" data-bs-toggle="tab" data-bs-target="#pay" type="button" role="tab" aria-controls="pay" aria-selected="false">Payment History</button>
+                                            <button class="nav-link text-dark" id="pay-tab" data-bs-toggle="tab" data-bs-target="#pay" type="button" role="tab" aria-controls="pay" aria-selected="false">Payment History</button>
                                         </li>
                                     </ul>
                                     <div class="tab-content" id="myTabContent">
@@ -1706,6 +1814,8 @@ const getTotalLab = (lab, price, unit) => {
 
 
 
+                                                        
+
                                                         <!-- DISCOUNTS -->
                                                         <tr class="section-row deduction">
                                                             <td colspan="2">
@@ -1720,17 +1830,17 @@ const getTotalLab = (lab, price, unit) => {
                                                                 Scholarship
                                                             </td>
                                                             <td class="text-end amount-negative">
-                                                                - {{ pesoConverter(grandTotalScholarship) }}
+                                                                - {{ pesoConverter(grandTotalScholarship + grandTotalScholarshipPercent) }}
                                                             </td>
                                                         </tr>
-                                                        <tr>
+                                                        <!-- <tr>
                                                             <td>
                                                                 Scholarship
                                                             </td>
                                                             <td class="text-end amount-negative">
                                                                 - {{ pesoConverter(grandTotalScholarshipPercent) }}
                                                             </td>
-                                                        </tr>
+                                                        </tr> -->
                                                         <tr>
                                                             <td>
                                                                 Other Deductions
@@ -1749,7 +1859,28 @@ const getTotalLab = (lab, price, unit) => {
                                                             </td>
                                                         </tr>
 
+                                                        <!-- FORWADED BALANCE -->
+                                                        <tr class="section-row deduction">
+                                                            <td colspan="2">
+                                                                <i class="fa-solid fa-minus-circle me-2"></i>
+                                                                PREVIOUS ACCOUNT BALANCES
+                                                            </td>
+                                                        </tr>
 
+
+                                                        <template
+                                                            v-for="(c, index) in accountRes.student_settlement"
+                                                            :key="c.acs_id"
+                                                        >
+                                                            <tr v-if="parseFloat(c.acs_balance || 0) > 0">
+                                                                <td>
+                                                                    Account Set #{{ c.acs_enrid }}
+                                                                </td>
+                                                                <td class="text-end amount-negative">
+                                                                    {{ pesoConverter(c.acs_balance) || '-' }}
+                                                                </td>
+                                                            </tr>
+                                                        </template>
                                                     </tbody>
 
 
@@ -2165,8 +2296,72 @@ const getTotalLab = (lab, price, unit) => {
                                 <NeuLoader2 />
                             </div>
                         </div>
-                        <div class="col-lg-9 col-md-12"  v-if="showPaymentModal">
+                        <div class="col-lg-9 col-md-12"  v-if="showModule == 2">
                             <AccountingPaymentModal :accountData="studentPayment" :demoData="demograph" :billTypeData="1" />
+                        </div>
+                        <div class="col-lg-9 col-md-12"  v-if="showModule == 3">
+                            <div class="d-flex flex-column w-100 p-3 neu-card-inner" style="height: 770px;" v-if="!loadingKeepItems">
+                                <div>
+                                    <ul class="nav nav-tabs" id="myTab" role="tablist">
+                                        <li class="nav-item" role="presentation">
+                                            <button class="nav-link text-dark active" id="accounts-tab" data-bs-toggle="tab" data-bs-target="#accounts" type="button" role="tab" aria-controls="accounts" aria-selected="true">Accounts</button>
+                                        </li>
+                                        <!-- <li class="nav-item" role="presentation">
+                                            <button class="nav-link text-dark" id="profile-tab" data-bs-toggle="tab" data-bs-target="#profile" type="button" role="tab" aria-controls="profile" aria-selected="false">Forwarded Balance</button>
+                                        </li>
+                                        <li class="nav-item" role="presentation">
+                                            <button class="nav-link text-dark" id="contact-tab" data-bs-toggle="tab" data-bs-target="#contact" type="button" role="tab" aria-controls="contact" aria-selected="false">Account History</button>
+                                        </li> -->
+                                    </ul>
+                                    <div class="tab-content" id="myTabContent">
+                                        <div class="tab-pane fade show active" id="accounts" role="tabpanel" aria-labelledby="accounts-tab">
+                                            <div class="overflow-auto w-100"  style="height: 700px;">
+                                                <table class="soa-summary-table">
+                                                    <thead class="table-light">
+                                                        <tr>
+                                                            <th class="text-center">Account</th>
+                                                            <th class="text-center">Amount</th>
+                                                            <th class="text-center">Remaining Balance</th>
+                                                            <th class="text-center">Last Date Setteled</th>
+                                                            <th class="text-center fw-bold">Remaining Amount (₱)</th>
+                                                            <th class="text-center fw-bold">Status</th>
+                                                            <!-- <th class="text-end fw-bold">Action</th> -->
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        <tr v-if="!Object.keys(accountRes.student_settlement).length && !preLoading">
+                                                            <td colspan="8" class="text-center text-danger fw-bold py-4">
+                                                                No Billing Items Found
+                                                            </td>
+                                                        </tr>
+
+                                                        <tr v-if="Object.keys(accountRes.student_settlement).length && !preLoading"
+                                                            v-for="(c, index) in accountRes.student_settlement" :key="index">
+
+                                                            <td class="text-start">Account Set #{{ c.acs_enrid }}</td>
+                                                            <td class="text-end">{{ pesoConverter(c.acs_amount) || '-' }}</td>
+                                                            <td class="text-end">{{ pesoConverter(c.acs_balance) || '-' }}</td>
+                                                            <td class="text-end">{{ c.acs_datesettled || '-' }}</td>
+                                                            <td class="text-end">{{ pesoConverter(c.acs_balance) || '-' }}</td>
+                                                            <td :class="getAccountStatusClass(c.acs_status)">{{ getAccountStatus(c.acs_status) }}</td>
+
+                                                        </tr>
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        </div>
+                                        <div class="tab-pane fade" id="profile" role="tabpanel" aria-labelledby="profile-tab">
+                                            
+                                        </div>
+                                        <div class="tab-pane fade" id="contact" role="tabpanel" aria-labelledby="contact-tab">
+                                            
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="d-flex flex-column justify-content-center align-items-center w-100 p-3 neu-card-inner" style="height: 770px;" v-else>
+                                <NeuLoader2 />
+                            </div>
                         </div>
                     </div>
                 </div>

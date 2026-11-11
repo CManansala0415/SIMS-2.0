@@ -54,11 +54,21 @@ const edit = (data) => {
     editForm.value = !editForm.value
 
     if (data) {
+        var labcomp = 0
+         if (
+            data.subj_extra == 1 ||
+            data.subj_extra == 2 ||
+            data.subj_extra == 3
+        ) {
+            labcomp = data.subj_lab_units * 1;
+        } else {
+            labcomp = data.subj_lab_units * 3;
+        }
         editData.value.subj_id = data.subj_id
         editData.value.subj_name = data.subj_name
         editData.value.subj_code = data.subj_code
         editData.value.subj_lec_units = data.subj_lec_units
-        editData.value.subj_lab_units = data.subj_lab_units
+        editData.value.subj_lab_units = labcomp
         editData.value.subj_lec_hrs = data.subj_lec_hrs
         editData.value.subj_lab_hrs = data.subj_lab_hrs
         editData.value.subj_hrs_week = data.subj_hrs_week

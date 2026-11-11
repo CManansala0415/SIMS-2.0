@@ -3,6 +3,7 @@ import { ref, onMounted, computed } from 'vue';
 import { enrollApplicant, getEnrollment, getCommandUpdate, getSettlementDetails } from "../../Fetchers.js";
 import { getUserID } from "../../../routes/user";
 import NeuLoader2 from '../loaders/NeuLoader2.vue';
+import { pesoConverter } from '../../Generators.js';
 const userID = ref('')
 
 const props = defineProps({
@@ -84,6 +85,7 @@ const booter = async () => {
 }
 const enrolleeData = ref([])
 const hasBalance = ref(false)
+const balanceAmount = ref(0)
 onMounted(async () => {
     window.stop()
     try {
@@ -95,7 +97,14 @@ onMounted(async () => {
             getEnrollment(personID.value).then((results) => {
 
                 hasBalance.value = accounts.value.some(a => parseFloat(a.acs_balance) > 0);
+                // balanceAmount.value = accounts.value.find(a => parseFloat(a.acs_balance) > 0)?.acs_balance ?? 0;
+                balanceAmount.value = accounts.value.reduce((total, a) => {
+                    const balance = parseFloat(a.acs_balance) || 0;
+                    return balance > 0 ? total + balance : total;
+                }, 0);
                 console.log('Has Balance:', hasBalance.value);
+                console.log('accounts:', accounts.value);
+                console.log('balance:', balanceAmount.value);
 
 
                     if (results.length != 0) {
@@ -177,70 +186,77 @@ const filterCourses = () => {
 }
 
 const enroll = () => {
-    if(hasBalance.value){
+    if (
+        (enrollData.value.program) &&
+        (enrollData.value.quarter) &&
+        (enrollData.value.course) &&
+        (enrollData.value.gradelvl)
+    ) {
+
         Swal.fire({
-            title: "Enrollment Restricted",
-            text: "This applicant has an outstanding balance. Please settle the account before proceeding with enrollment.",
-            icon: "warning"
-        }).then(()=>{
-            enrollChecker.value = true
-            preLoading.value = false
-            close();
-        });
-    } else{
-        if (
-            (enrollData.value.program) &&
-            (enrollData.value.quarter) &&
-            (enrollData.value.course) &&
-            (enrollData.value.gradelvl)
-        ) {
-            Swal.fire({
-                title: "Saving Updates",
-                text: "Please wait while we check all necessary details.",
-                allowOutsideClick: false,
-                didOpen: () => {
-                    Swal.showLoading();
-                }
-            });
-            
-            saving.value = true
-            enrollData.value.personid = personID.value
-            enrollData.value.userid = userID.value
-            enrollApplicant(enrollData.value).then((results) => {
+            title: "Remaining Balance Notice",
+            html: `This applicant has an outstanding balance of <span class="fw-bold">${pesoConverter(balanceAmount.value)}</span>. The previous will be forwarded to the new account.`,
+            icon: "warning",
+            showCancelButton: true,
+            confirmButtonColor: '#cc103c',
+            confirmButtonText: 'Yes, Proceed'
+        }).then(async (result) => {
+            if (result.isConfirmed) {
+                enrollChecker.value = true
+                preLoading.value = true
 
-                if (results.data == 500) {
-                    // alert('error enrolling applicant')
-                    Swal.fire({
-                        title: "Update Failed",
-                        text: "Unknown error occured, try again later",
-                        icon: "error"
-                    }).then(()=>{
-                        Swal.close()
+                Swal.fire({
+                    title: "Saving Updates",
+                    text: "Please wait while we check all necessary details.",
+                    allowOutsideClick: false,
+                    didOpen: () => {
+                        Swal.showLoading();
+                    }
+                });
+                
+                enrollData.value.personid = personID.value
+                enrollData.value.userid = userID.value
+                enrollApplicant(enrollData.value).then((results) => {
+
+                    if (results.data == 500) {
+                        // alert('error enrolling applicant')
+                        Swal.fire({
+                            title: "Update Failed",
+                            text: "Unknown error occured, try again later",
+                            icon: "error"
+                        }).then(()=>{
+                            Swal.close()
+                            // location.reload()
+                        });
+                    } else {
+                        // alert('Applicant Enrolled')
                         // location.reload()
-                    });
-                } else {
-                    // alert('Applicant Enrolled')
-                    // location.reload()
-                    Swal.fire({
-                        title: "Update Successful",
-                        text: "Changes applied, refreshing the page",
-                        icon: "success"
-                    }).then(()=>{
-                        Swal.close()
-                        location.reload()
-                    });
-                }
-            })
+                        Swal.fire({
+                            title: "Update Successful",
+                            text: "Changes applied, refreshing the page",
+                            icon: "success"
+                        }).then(()=>{
+                            Swal.close()
+                            location.reload()
+                        });
+                    }
+                })
+            }
+            
+            // close();
+        });
 
-        } else {
-            // alert('Please Fillout all the Fields')
-            Swal.fire({
-                title: "Requirement",
-                text: "Please Fillout all the Fields",
-                icon: "question"
-            })
-        }
+        
+
+    } else {
+        // alert('Please Fillout all the Fields')
+        Swal.fire({
+            title: "Requirement",
+            text: "Please Fillout all the Fields",
+            icon: "question"
+        })
     }
+    
 }
 </script>
 <template>
@@ -253,6 +269,14 @@ const enroll = () => {
                 </span><span class="italic">Ensure that the details of the following applicant are correct.
                     To enroll this applicant, select the appropiate academic status and refresh the page.
                 </span></p>
+        </div>
+        <div class="d-flex flex-wrap form-group">
+            <label for="sem">Semester / Quarter</label>
+            <select v-model="enrollData.quarter" class="neu-input neu-select"
+                title="Click Edit to modify details" id="sem" aria-describedby="sem">
+                <option value="" disabled>-- Select Type --</option>
+                <option v-for="(q, index) in filteredQuarter" :value="q.quar_id">{{ q.quar_desc }}</option>
+            </select>
         </div>
         <div class="d-flex flex-wrap form-group">
             <label for="type">Type</label>
@@ -278,14 +302,7 @@ const enroll = () => {
                 <option v-for="(q, index) in filteredQuarter" :value="q.quar_id">{{ q.quar_desc }}</option>
             </select>
         </div> -->
-        <div class="d-flex flex-wrap form-group">
-            <label for="sem">Semester / Quarter</label>
-            <select v-model="enrollData.quarter" class="neu-input neu-select"
-                title="Click Edit to modify details" id="sem" aria-describedby="sem">
-                <option value="" disabled>-- Select Type --</option>
-                <option v-for="(q, index) in filteredQuarter" :value="q.quar_id">{{ q.quar_desc }}</option>
-            </select>
-        </div>
+        
         <div class="d-flex flex-wrap form-group">
             <label for="prog">Program / Strand</label>
             <select v-model="enrollData.course" class="neu-input neu-select"

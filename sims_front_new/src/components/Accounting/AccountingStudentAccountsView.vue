@@ -46,7 +46,8 @@ import {
     addScholarshipDetails,
     getStudentAccount,
     getOtherChargesDetails,
-    addOtherChargesDetails
+    addOtherChargesDetails,
+    getEnrolleeID
 } from "../Fetchers.js";
 import ApplicationPrintIdModal from '../snippets/modal/ApplicationPrintIdModal.vue';
 import SearchQR from '../snippets/tech/SearchQR.vue';
@@ -419,7 +420,23 @@ const editData = (id, mode) => {
     switch(mode){
         case 1:
             // student account
+            // getEnrolleeID(id).then((res)=>{
+            //     console.log()
+            //     if(res.length > 0){
+            //         showStudAccModal.value = !showStudAccModal.value
+            //     }else{
+            //         Swal.fire({
+            //             title: "Changed Status",
+            //             text: "The student was dropped. Reload the page",
+            //             icon: "warning"
+            //         }).then(()=>{
+            //             location.reload()
+            //         });
+            //     }
+            // })
+
             showStudAccModal.value = !showStudAccModal.value
+            
             break;
         case 2:
             //scholarship
@@ -822,12 +839,12 @@ const resetOtherChargesDetails = () =>{
                                     <button data-bs-toggle="modal" data-bs-target="#editdatamodal" @click="editData(app.per_id, 1)"
                                         type="button" title="View Accounts" class="neu-btn-sm neu-white">
                                         <font-awesome-icon icon="fa-solid fa-gear"/></button>
-                                    <button data-bs-toggle="modal" data-bs-target="#scholarshipmodal" @click="editData(app.per_id, 2)"
+                                    <!-- <button data-bs-toggle="modal" data-bs-target="#scholarshipmodal" @click="editData(app.per_id, 2)"
                                         type="button" title="Add Scholarship" class="neu-btn-sm neu-white">
                                         <font-awesome-icon icon="fa-solid fa-graduation-cap"/></button>
                                     <button data-bs-toggle="modal" data-bs-target="#otherchargesmodal" @click="editData(app.per_id, 4)"
                                         type="button" title="Add Other Charges" class="neu-btn-sm neu-white">
-                                        <font-awesome-icon icon="fa-solid fa-money-bill"/></button>
+                                        <font-awesome-icon icon="fa-solid fa-money-bill"/></button> -->
                                 </div>
                                 <!-- <div class="d-flex gap-2 justify-content-center">
                                     <button data-bs-toggle="modal" data-bs-target="#permitmodal" @click="editData(app.per_id, 3)"
@@ -883,7 +900,7 @@ const resetOtherChargesDetails = () =>{
                         @click="showStudAccModal = false"></button>
                 </div>
                 <div class="modal-body neu-bg">
-                        <AccountingStudentAcc v-if="showStudAccModal" :personId="editId" :userId="userID" :modeId="1"/>
+                    <AccountingStudentAcc v-if="showStudAccModal" :personId="editId" :userId="userID" :modeId="1"/>
                 </div>
                 <div class="modal-footer d-flex justify-content-between">
                     <div class="form-group">
