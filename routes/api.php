@@ -150,7 +150,8 @@ Route::middleware(['auth:sanctum'])->post('/add-other-charges-details', [Finance
 Route::middleware(['auth:sanctum'])->get('/get-subject-rate', [FinanceController::class,'getSubjectRate']);
 Route::middleware(['auth:sanctum'])->post('/student-assessment', [FinanceController::class,'studentAssessment']);
 Route::middleware(['auth:sanctum'])->post('/student-assessment-soa', [FinanceController::class,'studentAssessmentSOA']);
-
+Route::middleware(['auth:sanctum'])->get('/student-account-checker', [FinanceController::class,'studentAccountChecker']);
+Route::middleware(['auth:sanctum'])->post('/render-item-request', [FinanceController::class,'renderItemRequest']);
 
 Route::middleware(['auth:sanctum'])->post('/add-clinical-students', [ClinicController::class,'addStudentClinicalRecord']);
 Route::middleware(['auth:sanctum'])->post('/add-clinical-employee', [ClinicController::class,'addEmployeeClinicalRecord']);

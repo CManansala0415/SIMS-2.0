@@ -9,6 +9,7 @@ import {
     getSetSeries,
     getUsedSeries,
     getCollectionStatus,
+    studentAccountChecker
 } from "../../Fetchers.js";
 import {
     pdfAutoPrint,
@@ -73,6 +74,7 @@ const setValues = () => {
     chequeNo.value = ''
     bankTransferName.value = ''
     bankTransferNo.value = ''
+    document.getElementById('fullPayment').checked = false;
 }
 
 const personName = ref('')
@@ -150,6 +152,10 @@ const loadData = () =>{
             }
 
             balance.value = Number(balance.value)
+            presentBalance.value = balance.value
+            // console.log('present balance:' + presentBalance.value)
+            // console.log(account.value)
+            presentStatus.value = account.value.acs_status
             amountTobePaid.value = balance.value.toFixed(2)
 
             payment.value.forEach((e) => {
@@ -321,7 +327,7 @@ const verifyReceiptSeries = async () => {
 
 const checkCounterStatus = () => {
     disabler.value = true
-
+    // checking.value = true
     Swal.fire({
         title: "Saving Updates",
         text: "Please wait while we check all transaction details.",
@@ -340,12 +346,46 @@ const checkCounterStatus = () => {
                 icon: "warning",
                 confirmButtonText: "Ok, Got it!"
             })
+            location.reload()
         } else {
             setTimeout(() => {
                 initPayment();
             }, 2000);
         }
     })
+}
+
+const updatedStatus = ref(0)
+const presentStatus = ref(0)
+const statusChange = ref(false)
+const updatedBalance = ref(0)
+const presentBalance = ref(0)
+const balanceChange = ref(false)
+
+const balanceChecker = async(personid, enrid) =>{
+    // check if may changes sa statement, it means ginalaw ng iba or ni registrar
+    return studentAccountChecker(personid,enrid).then((res)=>{ 
+        updatedBalance.value = res[0].acs_balance
+        updatedStatus.value = res[0].acs_status
+
+        if(res.length > 0){
+            updatedBalance.value != presentBalance.value ? balanceChange.value = true : balanceChange.value = false
+            updatedStatus.value != presentStatus.value ? statusChange.value = true : statusChange.value = false
+        }else{
+            statusChange.value = true
+            balanceChange.value = true
+        }
+
+        // console.log(res[0])
+        // console.log('present balance:' + presentBalance.value)
+        // console.log('updated balance:' + updatedBalance.value)
+        // console.log('balance change:' + balanceChange.value)
+
+        // console.log('present status:' + presentStatus.value)
+        // console.log('updated status:' + updatedStatus.value)
+        // console.log('status change:' + statusChange.value)
+    })
+   
 }
 
 const initPayment = () => {
@@ -356,44 +396,93 @@ const initPayment = () => {
 
     if (amountPaid.value && receiptType.value && paymentMode.value) {
         verifyReceiptSeries().then((seriesno) => {
-
+            // console.log(account.value.per_id)
+            // console.log(account.value.enr_id)
             // console.log(seriesno); // now this will log the correct series
             if (seriesno.status == 200) {
-                var x = {
-                    ...account.value,
-                    acy_accid: accountId.value,
-                    acy_mode: paymentMode.value,
-                    acy_receipt: receiptType.value,
-                    acy_payment: amountPaid.value,
-                    acy_amount: amountTobePaid.value,
-                    acr_paystatus: amountTobePaid.value == amountPaid.value ? 2 : 1,
-                    acy_partial: amountTobePaid.value == amountPaid.value ? 2 : 1,
-                    acy_cashier: userID.value,
-                    acy_cashiername: userName.value,
-                    acy_balance: balance,
-                    acy_billtype: billType.value,
+                if(billType.value == 1){ // activate balance checking sa tuition
+                    balanceChecker(account.value.per_id, account.value.enr_id).then(()=>{
+                        if(statusChange.value == true || balanceChange.value == true){
+                            Swal.fire({
+                                title: "Account Changes Detected",
+                                text: "This account has been modified by another user or the registrar. Please refresh the page to see the latest updates.",
+                                icon: "warning",
+                                confirmButtonText: "Refresh Now"
+                            }).then(() => {
+                                loadData()
+                            });
+                        }else{
+                            var x = {
+                                ...account.value,
+                                acy_accid: accountId.value,
+                                acy_mode: paymentMode.value,
+                                acy_receipt: receiptType.value,
+                                acy_payment: amountPaid.value,
+                                acy_amount: amountTobePaid.value,
+                                acr_paystatus: amountTobePaid.value == amountPaid.value ? 2 : 1,
+                                acy_partial: amountTobePaid.value == amountPaid.value ? 2 : 1,
+                                acy_cashier: userID.value,
+                                acy_cashiername: userName.value,
+                                acy_balance: balance,
+                                acy_billtype: billType.value,
 
-                    acy_series: seriesno.series,
-                    acy_series_prefix: seriesno.prefix,
-                    acy_series_year: seriesno.year,
-                    acy_series_pattern: seriesno.pattern,
+                                acy_series: seriesno.series,
+                                acy_series_prefix: seriesno.prefix,
+                                acy_series_year: seriesno.year,
+                                acy_series_pattern: seriesno.pattern,
 
-                    acy_cheque_no: chequeNo.value,
-                    acy_cheque_bank: chequeBankName.value,
-                    acy_bank_no: bankTransferNo.value,
-                    acy_transferred_bank: bankTransferName.value,
-                    acy_remarks: byPassRemarks.value,
+                                acy_cheque_no: chequeNo.value,
+                                acy_cheque_bank: chequeBankName.value,
+                                acy_bank_no: bankTransferNo.value,
+                                acy_transferred_bank: bankTransferName.value,
+                                acy_remarks: byPassRemarks.value,
 
+                            }
+
+                            // console.log(seriesno.series)
+                            // console.log(x)
+
+                            latestPayment.value = x
+                            renderPayment(x)
+                        }
+                    })    
+                }else{ // else payment for request, no need to check balance
+                    var x = {
+                        ...account.value,
+                        acy_accid: accountId.value,
+                        acy_mode: paymentMode.value,
+                        acy_receipt: receiptType.value,
+                        acy_payment: amountPaid.value,
+                        acy_amount: amountTobePaid.value,
+                        acr_paystatus: amountTobePaid.value == amountPaid.value ? 2 : 1,
+                        acy_partial: amountTobePaid.value == amountPaid.value ? 2 : 1,
+                        acy_cashier: userID.value,
+                        acy_cashiername: userName.value,
+                        acy_balance: balance,
+                        acy_billtype: billType.value,
+
+                        acy_series: seriesno.series,
+                        acy_series_prefix: seriesno.prefix,
+                        acy_series_year: seriesno.year,
+                        acy_series_pattern: seriesno.pattern,
+
+                        acy_cheque_no: chequeNo.value,
+                        acy_cheque_bank: chequeBankName.value,
+                        acy_bank_no: bankTransferNo.value,
+                        acy_transferred_bank: bankTransferName.value,
+                        acy_remarks: byPassRemarks.value,
+
+                    }
+
+                    // console.log(seriesno.series)
+                    // console.log(x)
+
+                    latestPayment.value = x
+                    renderPayment(x)
                 }
-
-                // console.log(seriesno.series)
-                // console.log(x)
-
-                latestPayment.value = x
-                renderPayment(x)
+                
             }
         });
-
 
     } else {
         // alert('Please fill out all the fields')
@@ -418,8 +507,8 @@ const renderPayment = (paymentdata) => {
             // console.log(paymentdata.acs_status)
             // console.log(accountId.value)
             if (results.data[0].acs_status == paymentdata.acs_status) {
-                addPayment(paymentdata).then((results) => {
-                    if (results.status == 204) {
+                addPayment(paymentdata).then((response) => {
+                    if (response.status == 204) {
                         Swal.close();
                         Swal.fire({
                             title: "Payment Successful",
@@ -454,7 +543,7 @@ const renderPayment = (paymentdata) => {
                             // }  
 
                             // old html2pdf
-                            // if (results.status == 204) {
+                            // if (response.status == 204) {
                             //     Swal.fire({
                             //         title: "Generating PDF...",
                             //         text: "Please wait while we prepare your receipt.",
@@ -498,7 +587,7 @@ const renderPayment = (paymentdata) => {
                             //     });
                             // }
 
-                            if (results.status == 204) {
+                            if (response.status == 204) {
                                 Swal.fire({
                                     title: "Preparing Print...",
                                     text: "Opening receipt...",
@@ -552,19 +641,28 @@ const renderPayment = (paymentdata) => {
                                 } catch (err) {
                                     console.error(err);
                                     Swal.fire("Error", "Failed to open receipt.", "error");
-                                    return;
+                                    // return;
                                 }
 
                                 setTimeout(() => {
                                     Swal.close();
-                                    // location.reload();
-                                    loadData()
+                                    location.reload();
+                                    // loadData()
                                 }, 1000);
                             }
 
                         });
-
-                    } else {
+                    }else if(response.status == 400){
+                        Swal.close();
+                        Swal.fire({
+                            title: "Changes Detected",
+                            text: "Changes detected on the system, please refresh the page and try again",
+                            icon: "warning"
+                        }).then(() => {
+                            location.reload()
+                        });
+                    }
+                    else {
 
                         Swal.close();
                         Swal.fire({
@@ -572,8 +670,8 @@ const renderPayment = (paymentdata) => {
                             text: "Cannot proceed payment. Error occured, try again later",
                             icon: "question"
                         }).then(() => {
-                            // location.reload()
-                            loadData()
+                            location.reload()
+                            // loadData()
                         });
                     }
                 })
@@ -585,16 +683,15 @@ const renderPayment = (paymentdata) => {
                     text: "Cannot proceed payment. This Item is removed from registrar. Please refresh the page",
                     icon: "question"
                 }).then(() => {
-
-                    // location.reload()
+                    location.reload()
                 });
             }
         })
     } else {
         getTransactionDetails(0, 0, '', '', '', 2, accountId.value, 2).then((results) => {
             if (results.data[0].acr_status == 1) {
-                addPayment(paymentdata).then(async (results) => {
-                    // if (results.status == 204) {
+                addPayment(paymentdata).then(async (response) => {
+                    // if (response.status == 204) {
                     //     Swal.fire({
                     //         title: "Update Successful",
                     //         text: "Changes applied, preparing receipt...",
@@ -630,41 +727,60 @@ const renderPayment = (paymentdata) => {
 
 
                     // } 
-                    if (results.status == 204) {
+                    if (response.status == 204) {
+                        Swal.close();
                         Swal.fire({
-                            title: "Generating PDF...",
-                            text: "Please wait while we prepare your receipt.",
-                            allowOutsideClick: false,
-                            didOpen: () => Swal.showLoading()
+                            title: "Payment Successful",
+                            text: "Changes applied, preparing receipt...",
+                            icon: "success",
+                            confirmButtonText: "Ok, Got it!"
+                        }).then(async (result) => {
+                            Swal.fire({
+                                title: "Generating PDF...",
+                                text: "Please wait while we prepare your receipt.",
+                                allowOutsideClick: false,
+                                didOpen: () => Swal.showLoading()
+                            });
+
+                            let name = "receipt";
+                            let receiptWidth = 6.823; // in inches, your receipt width
+
+                            try {
+                                const pdfBlob = await pdfAutoPrint(name, receiptWidth, "portrait", 0.5);
+
+                                const pdfUrl = URL.createObjectURL(pdfBlob);
+                                const printWindow = window.open(pdfUrl, 'PrintWindow', 'width=900,height=700');
+
+                                printWindow.onload = () => {
+                                    printWindow.focus();
+                                    printWindow.print();
+                                };
+
+                            } catch (err) {
+                                console.error(err);
+                                Swal.fire("Error", "Failed to generate receipt.", "error");
+                                location.reload();
+                                // loadData()
+                                // return;
+                            }
+
+                            setTimeout(() => {
+                                Swal.close();
+                                // location.reload();
+                                loadData()
+                            }, 1000);
+                        })
+                        
+                    }
+                    else if(response.status == 400){
+                        Swal.close();
+                        Swal.fire({
+                            title: "Changes Detected",
+                            text: "Changes detected on the system, please refresh the page and try again",
+                            icon: "warning"
+                        }).then(() => {
+                            location.reload()
                         });
-
-                        let name = "receipt";
-                        let receiptWidth = 6.823; // in inches, your receipt width
-
-                        try {
-                            const pdfBlob = await pdfAutoPrint(name, receiptWidth, "portrait", 0.5);
-
-                            const pdfUrl = URL.createObjectURL(pdfBlob);
-                            const printWindow = window.open(pdfUrl, 'PrintWindow', 'width=900,height=700');
-
-                            printWindow.onload = () => {
-                                printWindow.focus();
-                                printWindow.print();
-                            };
-
-                        } catch (err) {
-                            console.error(err);
-                            Swal.fire("Error", "Failed to generate receipt.", "error");
-                            // location.reload();
-                            loadData()
-                            return;
-                        }
-
-                        setTimeout(() => {
-                            Swal.close();
-                            // location.reload();
-                            loadData()
-                        }, 1000);
                     }
                     else {
                         Swal.fire({
@@ -672,8 +788,9 @@ const renderPayment = (paymentdata) => {
                             text: "Cannot proceed payment. Error occured, try again later",
                             icon: "question"
                         }).then(() => {
-                            // location.reload()
-                            loadData()
+                            location.reload()
+                            // loadData()
+                            
                         });
                     }
                 })
@@ -684,8 +801,9 @@ const renderPayment = (paymentdata) => {
                     text: "Cannot proceed payment. This Item is removed from registrar. Please refresh the page",
                     icon: "question"
                 }).then(() => {
-                    // location.reload()
-                    loadData()
+                    location.reload()
+                    // loadData()
+                    
                 });
             }
         })
@@ -715,7 +833,7 @@ const renderPayment = (paymentdata) => {
             </ul>
             <div class="tab-content" id="myTabContent">
                 <div class="tab-pane fade show active" id="payment" role="tabpanel" aria-labelledby="payment-tab">
-                    <form @submit.prevent="checkCounterStatus" class="neu-card p-4 text-start">
+                    <form @submit.prevent="checkCounterStatus" class="p-4 text-start">
                         <!-- PAYMENT INFORMATION -->
                         <div class="mb-4">
                             <h6 class="fw-bold mb-3">
@@ -775,13 +893,16 @@ const renderPayment = (paymentdata) => {
                                         if (amountPaid > amountTobePaid) amountPaid = amountTobePaid;
                                         " />
 
-                                <div class="form-check d-flex align-items-center gap-2 w-75" v-if="balance != 0">
-                                    <input class="form-check-input" type="checkbox" id="fullPayment"
+                                <div class="form-check d-flex align-items-center gap-2 w-75">
+                                    <input class="form-check-input" type="checkbox" id="fullPayment" v-if="balance != 0 && !account.by_pass"
                                         :disabled="disabler"
                                         @change="amountPaid = $event.target.checked ? amountTobePaid : 0" />
 
-                                    <label class="form-check-label fw-semibold" for="fullPayment">
+                                    <label class="form-check-label fw-semibold" for="fullPayment" v-if="balance != 0 && !account.by_pass">
                                         Full Payment
+                                    </label>
+                                    <label class="form-check-label fw-semibold" for="fullPayment" v-else>
+                                        Total Amount
                                     </label>
 
                                 </div>
@@ -956,9 +1077,14 @@ const renderPayment = (paymentdata) => {
                 </div>
                 <div class="tab-pane fade" id="history" role="tabpanel" aria-labelledby="history-tab">
                     <div class="table-responsive d-flex flex-column justify-content-between" >
-                        <div class="neu-card p-3 h-100">
+                        <div class="p-3 h-100">
+                            <div class="p-3 row border-0 border-bottom" v-if="!Object.keys(payment).length">
+                                <div class="col-md-12 mb-lg-0 mb-md-2 d-flex flex-column justify-content-center gap-2 align-items-start">
+                                    No Payment Made
+                                </div>
+                            </div>
                             <div class="p-3 row border-0 border-bottom" v-if="Object.keys(payment).length" v-for="(py, index) in payment">
-                                <div class="col-lg-4 col-md-12 mb-lg-0 mb-md-2 d-flex flex-column justify-content-center gap-2 align-items-start">
+                                <div class="col-lg-4 col-md-12 mb-lg-0 mb-md-2 d-flex flex-column justify-content-center gap-2 align-items-center">
                                     <span class="payment-mode-badge"
                                         :class="{
                                             'cash': py.acy_mode == 1,

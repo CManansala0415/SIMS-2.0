@@ -1057,9 +1057,9 @@ class FinanceController extends Controller
     public function getSettlementDetails($id)
     {
         $settlement = DB::table('def_accounts_settlement')
-                        //   ->where('acs_status', '=',  1)
-                          ->where('acs_personid', '=',  $id)
-                          ->get();
+            //   ->where('acs_status', '=',  1)
+                ->where('acs_personid', '=',  $id)
+                ->get();
         return $settlement;
     }
 
@@ -1427,7 +1427,64 @@ class FinanceController extends Controller
             ];
         }   
     }
-
-
     
+    public function studentAccountChecker(Request $params)
+    {
+        $settlement = DB::table('def_accounts_settlement as acs')
+                ->leftJoin('def_employee as emp', 'acs.acs_assessedby','=','emp.emp_accid') 
+                     ->select(
+                            'acs.*',
+                            'emp.emp_id',
+                            \DB::raw("CONCAT_WS(' ', emp.emp_firstname,  emp.emp_lastname) AS assessedby_name")
+                        )
+                ->where('acs.acs_personid', '=',  $params->acs_personid)
+                ->where('acs.acs_enrid', '=',  $params->acs_enrid)
+                ->get();
+        return $settlement;
+    }
+
+    public function renderItemRequest(Request $request){
+        date_default_timezone_set('Asia/Manila');
+        $date = date('Y-m-d H:i:s');
+
+        
+        $check = DB::table('def_accounts_request')
+        ->where('acr_id','=', $request['acr_id'])
+        ->first();
+
+        if($check->acr_rendered != $request['acr_rendered']){
+            return [
+                'data' => $request->all(),
+                'status' => 400 // cannot render if already rendered
+            ];
+        }else{
+            try {
+                DB::beginTransaction();
+
+                $query = DB::table('def_accounts_request')
+                ->where('acr_id', '=', $request->input('acr_id'))
+                ->update([
+                    'acr_rendered' => 1,
+                    'acr_daterendered' => $date,
+                    'acr_renderedby' => $request->input('acr_renderedby'),
+                ]); 
+                
+                DB::commit();
+
+                return [
+                    'data' => $request->all(),
+                    'status' => 200
+                ];
+
+            } catch (\Throwable $e) {
+                DB::rollBack();
+                // throw $e; // or return an error response
+                return [
+                    'data' => 'No Data',
+                    'status' => 500,
+                    'msg' => $e
+                ];
+            }
+        }
+    }
 }

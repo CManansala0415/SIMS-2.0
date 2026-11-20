@@ -11,7 +11,8 @@ import {
     getTransactionDetails,
     deleteItemRequest,
     getApplicant,
-    getAcademicDefaults
+    getAcademicDefaults,
+    getDemograph
 
 } from "../Fetchers.js";
 // import NeuLoader1 from '../snippets/loaders/NeuLoader1.vue';
@@ -48,6 +49,8 @@ const accessData = ref([])
 const searchFname = ref('')
 const searchMname = ref('')
 const searchLname = ref('')
+const demographData = ref([])
+
 
 const booter = async () => {
     // getProgram().then((results) => {
@@ -93,6 +96,11 @@ const booter = async () => {
     getFeeDetails(0, 0).then((results) => {
         fee.value = results.data
         booting.value = 'Loading Fees...'
+        bootingCount.value += 1
+    })
+    getDemograph().then((results) => {
+        demographData.value = results
+        booting.value = 'Loading Demographic Information'
         bootingCount.value += 1
     })
     // getUserID().then((results) => {
@@ -353,8 +361,8 @@ const getData = (result) =>{
                                             <p class="m-0 text-success fw-bold">Completed</p>
                                         </div>
                                         <div v-else class="rounded-md flex gap-1 items-center">
-                                            <button class="neu-btn-sm neu-white" title="Complete Payment" data-bs-toggle="modal" data-bs-target="#settlementmodal" @click="settlement(req, 2)">
-                                                Payment
+                                            <button class="w-100 neu-btn-sm neu-white" title="Complete Payment" data-bs-toggle="modal" data-bs-target="#settlementmodal" @click="settlement(req, 2)">
+                                                <font-awesome-icon icon="fa-solid fa-money-bill" /> Payment
                                             </button>
                                         </div>
                                     </div>
@@ -408,7 +416,7 @@ const getData = (result) =>{
                         @click="showPaymentModal = false"></button>
                 </div>
                 <div class="modal-body neu-bg">
-                    <AccountingPaymentModal v-if="showPaymentModal" :accountData="studentsAccount" :billTypeData="2" />
+                    <AccountingPaymentModal v-if="showPaymentModal" :accountData="studentsAccount" :billTypeData="2" :demoData="demographData"/>
                 </div>
                 <div class="modal-footer d-flex justify-content-between">
                     <div class="form-group">

@@ -3128,6 +3128,42 @@ const getEnrolleeID = async (perid) => {
     }
 }
 
+let studentaccountchecker = {}
+const studentAccountChecker = async (perid, enrid) => {
+    try {
+        await axios({
+            method: "GET",
+            url: 'api/student-account-checker/',
+            params: {
+                acs_personid: perid,
+                acs_enrid: enrid,
+            }
+        }).then(async (results) => {
+            // console.log(results.data)
+            studentaccountchecker = results.data
+        })
+        return studentaccountchecker
+    } catch (err) {
+        return err
+    }
+}
+
+let renderitemrequest = {}
+const renderItemRequest = async (data) => {
+    try {
+        await axios({
+            method: "POST",
+            url: 'api/render-item-request/',
+            data:data
+        }).then(async (results) => {
+            // console.log(results.data)s
+            renderitemrequest = results.data
+        })
+        return renderitemrequest
+    } catch (err) {
+        return err
+    }
+}
 
 export {
 
@@ -3317,5 +3353,7 @@ export {
     studentAssessment,
     studentAssessmentSOA,
     getEnrolleeID,
+    studentAccountChecker,
+    renderItemRequest
 }
 

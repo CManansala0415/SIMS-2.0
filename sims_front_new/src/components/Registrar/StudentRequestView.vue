@@ -11,7 +11,8 @@ import {
     getTransactionDetails,
     deleteItemRequest,
     getApplicant,
-    getAcademicDefaults
+    getAcademicDefaults,
+    renderItemRequest
 
 } from "../Fetchers.js";
 // import NeuLoader1 from '../snippets/loaders/NeuLoader1.vue';
@@ -264,7 +265,63 @@ const settlement = (data, mode) => {
     if (mode == 1) {
         showRequestModal.value = true
     } else if (mode == 2) {
-        showRenderModal.value = true
+       
+
+        Swal.fire({
+            title: "Render Request",
+            text: "Are you sure you want to render this request? this action cannot be reverted.",
+            icon: "warning",
+            showCancelButton: true,
+            confirmButtonColor: "#3085d6",
+            cancelButtonColor: "#d33",
+            confirmButtonText: "Yes, Im going to Render it!"
+        }).then(async (result) => {
+            if (result.isConfirmed) {
+                preLoading.value = true
+                Swal.fire({
+                    title: "Saving Update...",
+                    text: "Please wait while we process everything.",
+                    allowOutsideClick: false,
+                    didOpen: () => Swal.showLoading()
+                });
+                let upt = {
+                    acr_id: data.acr_id,
+                    acr_renderedby: userID.value,
+                }
+                renderItemRequest(upt).then((results) => {
+                    if(results.status == 200){
+                        Swal.fire({
+                            title: "Render Success",
+                            text: "Successfully rendered, refreshing the page",
+                            icon: "success"
+                        }).then(()=>{
+                            Swal.close()
+                            location.reload()
+                        });
+                    }else if (results.status == 400){
+                        Swal.fire({
+                            title: "Changes Detected",
+                            text: "Cannot render this item. Changes has been detected. Please refresh the page",
+                            icon: "warning"
+                        }).then(()=>{
+                            Swal.close()
+                            location.reload()
+                        });
+                    }
+                    else{
+                        Swal.fire({
+                            title: "Render Failed",
+                            text: "Failed to render, please try again later",
+                            icon: "error"
+                        }).then(()=>{
+                            Swal.close()
+                            location.reload()
+                        });
+                    }
+                })
+            }
+        });
+
     } else {
         // if (confirm("Are you sure you want to delete this item? this action cannot be reverted.") == true) {
         //     let del = {
@@ -307,19 +364,49 @@ const settlement = (data, mode) => {
         }).then(async (result) => {
             if (result.isConfirmed) {
                 preLoading.value = true
+                Swal.fire({
+                    title: "Saving Update...",
+                    text: "Please wait while we process everything.",
+                    allowOutsideClick: false,
+                    didOpen: () => Swal.showLoading()
+                });
                 let del = {
                     acr_id: data.acr_id,
                     acr_updatedby: userID.value,
+                    acr_paystatus: data.acr_paystatus,
                 }
                 deleteItemRequest(del, 2).then((results) => {
                     // alert('Successfully Removed')
-                    Swal.fire({
-                        title: "Update Success",
-                        text: "Successfully removed, refreshing the page",
-                        icon: "success"
-                    }).then(()=>{
-                        location.reload()
-                    });
+                    if(results.status == 204){
+                        Swal.fire({
+                            title: "Update Success",
+                            text: "Successfully removed, refreshing the page",
+                            icon: "success"
+                        }).then(()=>{
+                            location.reload()
+                            Swal.close()
+                        });
+                    }else if (results.status == 400){
+                        Swal.fire({
+                            title: "Changes Detected",
+                            text: "Cannot proceed payment. This Item is removed from registrar. Please refresh the page",
+                            icon: "warning"
+                        }).then(()=>{
+                            location.reload()
+                            Swal.close()
+                        });
+                    }
+                    else{
+                        Swal.fire({
+                            title: "Update Failed",
+                            text: "Failed to remove, please try again later",
+                            icon: "error"
+                        }).then(()=>{
+                            location.reload()
+                            Swal.close()
+                        });
+                    }
+                   
                 })
             }
         });
@@ -407,11 +494,11 @@ const getData = (result) =>{
                                         <p class="text-success fw-bold">Completed</p>
                                     </div>
                                     <div v-else class="d-flex gap-1 align-content-center justify-content-center">
-                                        <!-- <button title="Render Request" @click="settlement(req, 2)"
-                                            :disabled="req.acr_paystatus != 2 ? true : false" class="neu-btn-sm neu-white px-3">
+                                        <button title="Render Request" @click="settlement(req, 2)"
+                                            v-if="req.acr_paystatus == 2 ? true : false" class="neu-btn-sm neu-white px-3">
                                             <font-awesome-icon icon="fa-solid fa-cash-register"/>&nbsp;Render
-                                        </button> -->
-                                        <button title="Delete Request" @click="settlement(req, 3)" class="neu-btn-sm neu-white px-3">
+                                        </button>
+                                        <button title="Delete Request" v-else @click="settlement(req, 3)" class="neu-btn-sm neu-white px-3">
                                             <font-awesome-icon icon="fa-solid fa-trash"/>&nbsp;Drop
                                         </button>
                                     </div>
@@ -431,7 +518,7 @@ const getData = (result) =>{
                             </td>
                         </tr>
                         <tr v-if="preLoading && !Object.keys(requestedItems).length" v-for="a in 5">
-                            <SkeletonTableLoader :tdcount="7" />
+                            <SkeletonTableLoader :tdcount="6" />
                         </tr>
                         <!-- <tr v-if="preLoading && !Object.keys(requestedItems).length" style="text-transform: none;">
                             <td class="align-middle" colspan="7">

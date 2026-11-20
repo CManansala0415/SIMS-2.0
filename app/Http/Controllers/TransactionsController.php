@@ -248,71 +248,119 @@ class TransactionsController extends Controller
 
     public function deleteItemRequest(Request $request)
     {
-        try{
-            //date time saving last to fix naten
-            date_default_timezone_set('Asia/Manila');
-            $date = date('Y-m-d H:i:s');
-            $s1 = DB::table('def_accounts_request')
-            ->where('acr_id','=', $request['acr_id'])
-            ->update([
-                "acr_status" => 0,
-                "acr_updatedby" => $request['acr_updatedby'],
-                "acr_dateupdated" => $date,
-            ]);
-            return $data = [
-                'status' => 204,
-            ];
+        //date time saving last to fix naten
+        date_default_timezone_set('Asia/Manila');
+        $date = date('Y-m-d H:i:s');
+
+        $check = DB::table('def_accounts_request')
+        ->where('acr_id','=', $request['acr_id'])
+        ->first();
+
+        if($check->acr_paystatus != $request['acr_paystatus']){
+            $status = 400; // cannot delete if already paid
+        }else{
+            try {
+                DB::beginTransaction();
+                    $s1 = DB::table('def_accounts_request')
+                    ->where('acr_id','=', $request['acr_id'])
+                    ->update([
+                        "acr_status" => 0,
+                        "acr_updatedby" => $request['acr_updatedby'],
+                        "acr_dateupdated" => $date,
+                    ]);
+                DB::commit();
+                $status = 204;
+
+            } catch (\Throwable $e) {
+                DB::rollBack();
+
+                $status = 500;
+                throw $e; // or return an error response
+            }
         }
-        catch (Exception $ex) {
-            return $data = [
-                'status' => 500,
-            ];
-        }
+        return $data = [
+            'status' => $status,
+        ];
+            
+        
     }
 
     public function addPayment(Request $request)
     {
-        try{
-            //date time saving last to fix naten
-            date_default_timezone_set('Asia/Manila');
-            $date = date('Y-m-d H:i:s');
+        date_default_timezone_set('Asia/Manila');
+        $date = date('Y-m-d H:i:s');
+        $proceed = false;
+        try {
+            DB::beginTransaction();
 
-           if($request['acy_billtype'] == 1){
-                $s1 = DB::table('def_accounts_settlement')
+            if($request['acy_billtype'] == 1){
+
+             $check = DB::table('def_accounts_settlement')
                 ->where('acs_id','=', $request['acy_accid'])
-                ->update([
-                    "acs_mode" => $request['acy_mode'],
-                    "acs_receipt" => $request['acy_receipt'],
-                    // "acs_amount" => $request['acy_payment'],
-                    "acs_datesettled" => $date,
-                    "acs_cashier" => $request['acy_cashier'],
-                    "acs_updatedby" => $request['acy_cashier'],
-                    "acs_balance" => $request['acy_balance'],
-                    "acs_dateupdated" => $date,
-                    // "acs_status" => $request['acy_balance'] == 0? 2:1,
-                ]);   
+                ->first();
 
-                // need maging status 2 nung student_accounts para ma complete yung transaction
-                if($request['acy_balance'] == 0){
-                    $studentacc = DB::table('def_accounts_student')
-                    ->where('soa_acsid','=', $request['acy_accid'])
+                if(($check->acs_balance != $request['acs_balance'])||($check->acs_status != $request['acs_status'])){
+                    $status = 400;
+                }else{
+                    $settlement = DB::table('def_accounts_settlement')
+                    ->where('acs_id','=', $request['acy_accid'])
                     ->update([
-                        "soa_dateupdated" => $date,
-                        "soa_updatedby" => $request['acy_cashier'],
-                        "soa_status" => 2,
+                        "acs_mode" => $request['acy_mode'],
+                        "acs_receipt" => $request['acy_receipt'],
+                        // "acs_amount" => $request['acy_payment'],
+                        "acs_datesettled" => $date,
+                        "acs_cashier" => $request['acy_cashier'],
+                        "acs_updatedby" => $request['acy_cashier'],
+                        "acs_balance" => $request['acy_balance'],
+                        "acs_dateupdated" => $date,
+                        // "acs_status" => $request['acy_balance'] == 0? 2:1,
                     ]);   
-                }
-           }else{
-                $s1 = DB::table('def_accounts_request')
-                ->where('acr_id','=', $request['acy_accid'])
-                ->update([
-                    "acr_paystatus" => $request['acr_paystatus'],
-                    "acr_dateupdated" => $date,
-                ]);
-           }
 
-           if($s1 != 0){
-                $s2 = DB::table('def_accounts_payment')
+                    // need maging status 2 nung student_accounts para ma complete yung transaction
+                    if($request['acy_balance'] == 0){
+                        $studentacc = DB::table('def_accounts_student')
+                        ->where('soa_acsid','=', $request['acy_accid'])
+                        ->update([
+                            "soa_dateupdated" => $date,
+                            "soa_updatedby" => $request['acy_cashier'],
+                            "soa_status" => 2,
+                        ]);   
+                    }
+
+                    if($settlement || $studentacc){
+                        $status = 200;
+                    }else{
+                        $status = 500;
+                    }
+                }
+
+                
+
+            }else{
+                $check = DB::table('def_accounts_request')
+                ->where('acr_id','=', $request['acr_id'])
+                ->first();
+
+                if($check){
+                    if(($check->acr_paystatus != 0)||($check->acr_status != 1)){
+                        $status = 400; // cannot proceed if already paid or dropped
+                    }else{
+                        $s1 = DB::table('def_accounts_request')
+                        ->where('acr_id','=', $request['acy_accid'])
+                        ->update([
+                            "acr_paystatus" => $request['acr_paystatus'],
+                            "acr_dateupdated" => $date,
+                        ]);
+                        $status = 200;
+                    }
+                }else{
+                    $status = 500; // not found
+                }
+
+            }
+
+            if($status == 200){
+                $payment = DB::table('def_accounts_payment')
                 ->insert([
                     'acy_accid' => $request->input('acy_accid'),
                     'acy_mode' => $request->input('acy_mode'),
@@ -336,17 +384,28 @@ class TransactionsController extends Controller
                     'acy_remarks' => $request->input('acy_remarks'),
 
                 ]);
-                return $data = [
-                    'status' => 204,
-                ];
-           }
+
+                if($payment){
+                    $status = 204;
+                }else{
+                    $status = 500;
+                }
+
+            }
+            
+            DB::commit();
+
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            $status = 500;
+            // throw $e; // or return an error response
         }
-        catch (Exception $ex) {
-            return $data = [
-                'status' => 500,
-            ];
-        }
+
+        return $data = [
+            'status' => $status,
+        ];
     }
+
 
     public function getPaymentDetails($id, $billtype)
     {   

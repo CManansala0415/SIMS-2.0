@@ -3,7 +3,7 @@ import { ref, computed, onMounted, watch } from "vue"
 import AccountingPaymentModal from "../modal/AccountingPaymentModal.vue"
 import { getStudentAccount, getPaymentDetails, getScholarshipDetails, getDemograph, getOtherChargesDetails, getSubjectRate, studentAssessment,
     getAccountsFee,
-    dateFormatterWord, studentAssessmentSOA, getEnrolleeID
+    dateFormatterWord, studentAssessmentSOA, getEnrolleeID, studentAccountChecker
  } from "../../Fetchers.js"
 import { pesoConverter,formatDateTime, pdfGenerator, pdfAutoPrint } from "../../Generators.js"
 import NeuLoader2 from "../loaders/NeuLoader2.vue"
@@ -180,7 +180,7 @@ const loadData = async ()=>{
                         }
                     })
 
-                    
+                   
                     // get yung enrollee id nung latest account and first item sa list
                     var account = studentAccounts.value.find(
                         a => a.soa_acsid == selectedAcsId.value
@@ -189,7 +189,14 @@ const loadData = async ()=>{
                     if (account && account.items.length > 0) {
                         enrolleeID.value = account.items[0].soa_enrid;
                     }
-                    loadAccount()
+
+                    presentBalance.value = studentSettlements.value.find(e => e.acs_id == selectedAcsId.value)?.acs_balance ?? 0;
+                    presentStatus.value = studentSettlements.value.find(e => e.acs_id == selectedAcsId.value).acs_status;
+
+                    balanceChecker().then(()=>{
+                        loadAccount()
+                    }) // get ang assign yung present balance para if may changes habang nakaopen to madetect sa loadaccount
+                    
                 }
             })
         })
@@ -244,7 +251,50 @@ const groupByAcsIdArray = (rows) => {
 const subjectsOnly = ref([])
 const miscOnly = ref([])
 const deductionOnly = ref([])
+
+const updatedBalance = ref(0)
+const presentBalance = ref(0)
+const balanceChange = ref(false)
+
+const updatedStatus = ref(0)
+const presentStatus = ref(0)
+const statusChange = ref(false)
+
+const assessedStatus = ref(false)
+const dateAssessed = ref('')
+const assessedBy = ref('')
+
+const balanceChecker = async() =>{
+    // check if may changes sa statement, it means ginalaw ng iba or ni registrar
+    return studentAccountChecker(personID.value,selectedAcsId.value).then((res)=>{ 
+        updatedBalance.value = res[0].acs_balance
+        updatedStatus.value = res[0].acs_status
+        assessedStatus.value = res[0].acs_assessed
+        dateAssessed.value = res[0].acs_dateassessed
+        assessedBy.value = res[0].assessedby_name
+
+        if(res.length > 0){
+            updatedBalance.value != presentBalance.value ? balanceChange.value = true : balanceChange.value = false
+            updatedStatus.value != presentStatus.value ? statusChange.value = true : statusChange.value = false
+        }else{
+            statusChange.value = true
+            balanceChange.value = true
+        }
+
+        // console.log(res[0])
+        // console.log('present balance:' + presentBalance.value)
+        // console.log('updated balance:' + updatedBalance.value)
+        // console.log('balance change:' + balanceChange.value)
+
+        // console.log('present status:' + presentStatus.value)
+        // console.log('updated status:' + updatedStatus.value)
+        // console.log('status change:' + statusChange.value)
+    })
+   
+}
+
 const loadAccount = async () =>{
+
     assessing.value = true
     enrolleeID.value = selectedAcsId.value // since magkamukha naman sila
     const [scholarshipRes, otherChargesRes] = await Promise.all([
@@ -254,9 +304,10 @@ const loadAccount = async () =>{
 
     
 
-    forwardedBalance.value = accountRes.value.student_settlement.reduce((total, e) => {
-        return total + parseFloat(e.acs_balance || 0);
-    }, 0);
+    forwardedBalance.value = accountRes.value.student_settlement.reduce(
+        (total, e) => total + (e.acs_status != 1 ? parseFloat(e.acs_balance || 0) : 0),
+        0
+    );
 
     scholarshipDetails.value = scholarshipRes.joined.map(e => ({
         ...e,
@@ -439,7 +490,7 @@ const recomputeAccountTotals = async () => {
     totalDiscount.value = subtotal * totalPercentDiscount.value + totalFixedDiscount.value
     totalCharges.value = totalTuition.value + (totalTuition.value * totalPercentOtherCharges.value) + totalFixedOtherCharges.value
     totalTuition.value = subtotal - totalDiscount.value
-    grandTotal.value = (totalTuition.value + totalCharges.value + forwardedBalance.value) - totalPayment.value
+    grandTotal.value = (totalCharges.value + forwardedBalance.value) - totalPayment.value
 
     prelimAmount.value =
     midtermAmount.value =
@@ -522,30 +573,48 @@ const resetTotals = () => {
 }
 
 const enrolleeID = ref('')
-const settlement = (mode) => {
+const settlement = async(mode) => {
     // window.stop()
+   assessing.value = true
+   preLoading.value = true 
 
-    studentPayment.value = []
-    let x = {
-        acs_id: selectedAccountHeader.value.soa_acsid,
-        per_id: selectedAccountHeader.value.soa_personid,
-        enr_id: selectedAccountHeader.value.soa_enrid,
-        per_firstname: selectedAccountHeader.value.per_firstname,
-        per_middlename: selectedAccountHeader.value.per_middlename,
-        per_lastname: selectedAccountHeader.value.per_lastname,
-        per_suffixname: selectedAccountHeader.value.per_suffixname,
-        acs_balance: grandTotal.value,
-        acs_status:filteredStudentSettlement.value.acs_status,
-        by_pass: mode,
-        ...personDetails.value
-    }
-    
-    studentPayment.value = x
-    // console.log(selectedAccountHeader.value)
-    // console.log(studentPayment.value)
+   balanceChecker().then(()=>{
+        if(statusChange.value == true || balanceChange.value == true){
+            Swal.fire({
+                title: "Account Changes Detected",
+                text: "This account has been modified by another user or the registrar. Please refresh the page to see the latest updates.",
+                icon: "warning",
+                confirmButtonText: "Refresh Now"
+            }).then(() => {
+                resetSOAData()
+                loadData()
+            });
+        }else{
+            studentPayment.value = []
+            let x = {
+                acs_id: selectedAccountHeader.value.soa_acsid,
+                per_id: selectedAccountHeader.value.soa_personid,
+                enr_id: selectedAccountHeader.value.soa_enrid,
+                per_firstname: selectedAccountHeader.value.per_firstname,
+                per_middlename: selectedAccountHeader.value.per_middlename,
+                per_lastname: selectedAccountHeader.value.per_lastname,
+                per_suffixname: selectedAccountHeader.value.per_suffixname,
+                acs_balance: grandTotal.value,
+                acs_status:filteredStudentSettlement.value.acs_status,
+                by_pass: mode,
+                ...personDetails.value
+            }
+            
+            studentPayment.value = x
+            // console.log(selectedAccountHeader.value)
+            // console.log(studentPayment.value)
 
-    showModule.value = 2
-    hideButton.value = 1
+            showModule.value = 2
+            hideButton.value = 1
+            assessing.value = false
+            preLoading.value = false 
+        }
+   })
 }
 
 
@@ -1008,23 +1077,71 @@ const filterItems = () =>{
 }
 
 const assessSOA = async () =>{
-    assessing.value = true
-    await loadData().then(()=>{
-        var rounded_bill = Math.round(grandTotal.value * 100) / 100;
+    
+    Swal.fire({
+        title: "Assessment Confirmation",
+        text: "Are you sure you want to assess this account?",
+        icon: "warning",
+        confirmButtonText: "Assess Now",
+        showCancelButton: true,
+        confirmButtonColor: "#3085d6",
+        cancelButtonColor: "#d33",
+    }).then(async (result) => {
+        if (result.isConfirmed) {
+            assessing.value = true
+            preLoading.value = true
+            balanceChecker().then(()=>{
+                if(statusChange.value == true || balanceChange.value == true){
+                    Swal.fire({
+                        title: "Account Changes Detected",
+                        text: "This account has been modified by another user or the registrar. Please refresh the page to see the latest updates.",
+                        icon: "warning",
+                        confirmButtonText: "Refresh Now"
+                    }).then(() => {
+                        resetSOAData()
+                        loadData()
+                    });
+                }else{
+                    loadData().then(()=>{
+                        var rounded_bill = Math.round(grandTotal.value * 100) / 100;
+                        var data = {
+                            final_bill :  rounded_bill,
+                            forwarded_balance :  forwardedBalance.value? forwardedBalance.value:0,
+                            acs_id: selectedAcsId.value,
+                            acs_enrid: enrolleeID.value,
+                            user: userID.value
+                        }
 
-        var data = {
-            final_bill :  rounded_bill,
-            forwarded_balance :  forwardedBalance.value,
-            acs_id: selectedAcsId.value,
-            acs_enrid: enrolleeID.value,
-            user: userID.value
-        }
-
-        studentAssessmentSOA(data).then((res)=>{
+                        studentAssessmentSOA(data).then((res)=>{
+                            if(res.status == 200){
+                                    Swal.fire({
+                                        title: "Assessment Successful",
+                                        text: "Account has been assessed successfully.",
+                                        icon: "success"
+                                    }).then(()=>{
+                                        assessing.value = false
+                                        preLoading.value = false
+                                    });
+                            }else{
+                                Swal.fire({
+                                    title: "Assessment Failed",
+                                    text: "Unknown error occured, try again later",
+                                    icon: "error"
+                                }).then(()=>{
+                                    preLoading.value = true
+                                    resetSOAData()
+                                    loadData()
+                                });
+                            }
+                        })
+                    })
+                }
+            });
+        }else{
             assessing.value = false
-        })
+            preLoading.value = false
+        }  
     })
-   
 }
 
 const getTotalLab = (lab, price, unit) => {
@@ -1082,6 +1199,12 @@ const getAccountStatusClass = (status) => {
     return statuses[status] ?? 'Unknown'
 }
 
+const refreshState = async() =>{
+    preLoading.value = true
+    resetSOAData()
+    loadData()
+}
+
 </script>
 
 <template>
@@ -1108,7 +1231,6 @@ const getAccountStatusClass = (status) => {
                                     Account Set #{{ group.soa_acsid }}
                                     <!-- ({{ group.items[0].soa_enrid }} items) -->
                                 </option>
-
                             </select>
                         </div>
                         <div class="col-lg-9 col-md-12">
@@ -1148,7 +1270,7 @@ const getAccountStatusClass = (status) => {
                                         </p>
                                     </div>
                                     <div class="col-lg-6 col-md-12 ">
-                                        <div class="h-100 d-flex justify-content-end align-items-center fw-bold fs-5" v-if="grandTotal > 0">
+                                        <div class="h-100 d-flex justify-content-end align-items-center" v-if="grandTotal > 0">
                                             <div class="d-flex justify-content-end gap-2 w-75">
                                                 <!-- Add Payment button only in mode 2 -->
                                                 <button v-if="modeID === 1 && showModule == 1 && hideButton == 0" type="button" @click="settlement(true)"
@@ -1159,11 +1281,36 @@ const getAccountStatusClass = (status) => {
                                                     class="neu-btn neu-green w-100 p-2">
                                                     <font-awesome-icon icon="fa-solid fa-money-bill"/> View Accounts
                                                 </button>
-                                                <button v-if="modeID === 2 && showModule == 1 && hideButton == 0" type="button" @click="settlement(false)"
-                                                    class="neu-btn neu-blue p-2">
-                                                    <font-awesome-icon icon="fa-solid fa-cash-register"/> Add Payment
-                                                </button>
-
+                                                
+                                                <div v-if="modeID === 2 && assessedStatus == true && showModule == 1 && hideButton == 0">
+                                                    <p class="dfw-bold">Date Assessed:
+                                                        <span class="text-dark fw-normal">
+                                                            {{ formatDateTime(dateAssessed) }}
+                                                        </span>
+                                                    </p>
+                                                    <p class="dfw-bold">Assessed By: 
+                                                        <span class="text-dark fw-normal">
+                                                            {{ assessedBy }}
+                                                        </span>
+                                                    </p>
+                                                    <button type="button" @click="settlement(false)"
+                                                        class="neu-btn neu-blue p-2 mt-2">
+                                                        <font-awesome-icon icon="fa-solid fa-cash-register"/> Add Payment
+                                                    </button>
+                                                </div>
+                                                <div v-if="modeID === 2 && assessedStatus == false && showModule == 1 && hideButton == 0"
+                                                    class="p-2 d-flex flex-column justify-content-center align-items-center w-100">
+                                                    <p class="text-danger fw-bold">Notice: 
+                                                        <span class="text-dark fw-normal">
+                                                            This Account is not yet assessed, please assess the account first before adding a payment.
+                                                        </span>
+                                                    </p>
+                                                    <button type="button" @click="refreshState()"
+                                                        class="neu-btn neu-orange p-2 mt-2">
+                                                        <font-awesome-icon icon="fa-solid fa-rotate-left"/> Check Status
+                                                    </button>
+                                                </div>
+                                               
                                                 <button v-if="hideButton == 1" class="neu-btn neu-orange p-2 w-50" @click="showModule = 1, hideButton = 0, antiBrute()">
                                                     <font-awesome-icon icon="fa-solid fa-rotate-left"/> Return to Statement
                                                 </button>
@@ -1281,10 +1428,10 @@ const getAccountStatusClass = (status) => {
                                     </div>
 
                                     <div class="mt-3">
-                                        <button class="neu-btn neu-green p-2" @click="assessSOA()" v-if="!assessing">
+                                        <button class="neu-btn neu-green p-2" @click="assessSOA()" v-if="!assessing && modeID === 1">
                                             <font-awesome-icon icon="fa-solid fa-wrench"/> Final Assessment
                                         </button>
-                                        <p class="fw-bold" v-else>Assesing...</p>
+                                        <p class="fw-bold" v-if="assessing && modeID === 1">Assesing...</p>
                                     </div>
 
                                 </div>
