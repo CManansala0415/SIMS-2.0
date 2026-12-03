@@ -56,6 +56,7 @@ import AccountingStudentAcc from '../snippets/modal/AccountingStudentAcc.vue';
 import AccountingExaminationPermits from '../snippets/modal/AccountingExaminationPermits.vue';
 import { formatDateTime } from '../Generators.js';
 import NeuLoader2 from '../snippets/loaders/NeuLoader2.vue';
+import AccountingAdvanceDepositModal from '../snippets/modal/AccountingAdvanceDepositModal.vue';
 
 const limit = ref(10)
 const offset = ref(0)
@@ -70,6 +71,7 @@ const userID = ref('')
 const router = useRouter();
 const showForm = ref(false)
 const showStudAccModal = ref(false)
+const showAdvanceDeposit = ref(false)
 const showOtherChargesModal = ref(false)
 const showEnroll = ref(false)
 const showIdentification = ref(false)
@@ -460,6 +462,10 @@ const editData = (id, mode) => {
                 refreshState(2)
             })
             break;
+        case 5:
+            // Advance Deposit
+            showAdvanceDeposit.value = !showAdvanceDeposit.value
+            break;
 
             
     }
@@ -839,6 +845,9 @@ const resetOtherChargesDetails = () =>{
                                     <button data-bs-toggle="modal" data-bs-target="#editdatamodal" @click="editData(app.per_id, 1)"
                                         type="button" title="View Accounts" class="neu-btn-sm neu-white">
                                         <font-awesome-icon icon="fa-solid fa-gear"/></button>
+                                     <button data-bs-toggle="modal" data-bs-target="#advancedepositmodal" @click="editData(app.per_id, 5)"
+                                        type="button" title="Add Advance / Deposit" class="neu-btn-sm neu-white">
+                                        <font-awesome-icon icon="fa-solid fa-money-bill"/></button>
                                     <!-- <button data-bs-toggle="modal" data-bs-target="#scholarshipmodal" @click="editData(app.per_id, 2)"
                                         type="button" title="Add Scholarship" class="neu-btn-sm neu-white">
                                         <font-awesome-icon icon="fa-solid fa-graduation-cap"/></button>
@@ -911,6 +920,35 @@ const resetOtherChargesDetails = () =>{
                     <div class="d-flex gap-2">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"
                             @click="showStudAccModal = false">Close</button>
+                        <!-- <button type="button" class="btn btn-primary">Save changes</button> -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Advance Deposit Modal -->
+    <div class="modal fade" id="advancedepositmodal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1"
+        aria-labelledby="staticBackdropLabel" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="staticBackdropLabel">Advance / Deposit</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"
+                        @click="showAdvanceDeposit = false"></button>
+                </div>
+                <div class="modal-body neu-bg">
+                    <AccountingAdvanceDepositModal v-if="showAdvanceDeposit" :personIdData="editId" :userIdData="userID"/>
+                </div>
+                <div class="modal-footer d-flex justify-content-between">
+                    <div class="form-group">
+                        <small id="emailHelp" class="form-text text-muted">We'll never share your personal information
+                            with anyone
+                            else (Data Privacy Act of 2012)</small>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"
+                            @click="showAdvanceDeposit = false">Close</button>
                         <!-- <button type="button" class="btn btn-primary">Save changes</button> -->
                     </div>
                 </div>

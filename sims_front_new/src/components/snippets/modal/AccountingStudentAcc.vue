@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, onMounted, watch } from "vue"
 import AccountingPaymentModal from "../modal/AccountingPaymentModal.vue"
+import statementOfAccount from "../forms/accountingforms/statementOfAccount.vue"
 import { getStudentAccount, getPaymentDetails, getScholarshipDetails, getDemograph, getOtherChargesDetails, getSubjectRate, studentAssessment,
     getAccountsFee,
     dateFormatterWord, studentAssessmentSOA, getEnrolleeID, studentAccountChecker
@@ -247,7 +248,7 @@ const groupByAcsIdArray = (rows) => {
 //     }))
 // }
 
-
+const assessed = ref(false)
 const subjectsOnly = ref([])
 const miscOnly = ref([])
 const deductionOnly = ref([])
@@ -350,6 +351,12 @@ const loadAccount = async () =>{
         e.acs_id == selectedAcsId.value
     )?.acs_status;
 
+    assessed.value = studentSettlements.value.find(e =>
+        e.acs_id == selectedAcsId.value
+    )?.acs_assessed;
+
+    console.log(assessed.value)
+
     amountOld.value = studentSettlements.value[0].acs_amount
     oldBalance.value = studentSettlements.value[0].acs_balance
 
@@ -445,8 +452,8 @@ const recomputeAccountTotals = async () => {
         if (e.oth_type === 2) totalFixedOtherCharges.value += e.oth_total
     })
 
-    const defaultsubjrate = await getSubjectRate(1)
-    console.log(defaultsubjrate)
+    // const defaultsubjrate = await getSubjectRate(1)
+    // console.log(defaultsubjrate)
     // console.log(filteredStudentAccount.value)
     
     rows.forEach(item => {
@@ -480,17 +487,57 @@ const recomputeAccountTotals = async () => {
         }
     })
 
-    const subtotal =
-        totalLecCost.value +
-        totalLabCost.value +
-        totalMiscCost.value +
-        totalCustomItemCost.value
+    // const subtotal =
+    //     totalLecCost.value +
+    //     totalLabCost.value +
+    //     totalMiscCost.value +
+    //     totalCustomItemCost.value
  
-    totalTuionFeeNodeduction.value = subtotal
-    totalDiscount.value = subtotal * totalPercentDiscount.value + totalFixedDiscount.value
-    totalCharges.value = totalTuition.value + (totalTuition.value * totalPercentOtherCharges.value) + totalFixedOtherCharges.value
-    totalTuition.value = subtotal - totalDiscount.value
-    grandTotal.value = (totalCharges.value + forwardedBalance.value) - totalPayment.value
+    // totalTuionFeeNodeduction.value = subtotal
+    // totalDiscount.value = subtotal * totalPercentDiscount.value + totalFixedDiscount.value
+    // totalCharges.value = totalTuition.value + (totalTuition.value * totalPercentOtherCharges.value) + totalFixedOtherCharges.value
+    // totalTuition.value = subtotal - totalDiscount.value
+    // grandTotal.value = (totalCharges.value + forwardedBalance.value) - totalPayment.value
+
+    const subtotal = Number(
+        (
+            totalLecCost.value +
+            totalLabCost.value +
+            totalMiscCost.value +
+            totalCustomItemCost.value
+        ).toFixed(2)
+    );
+
+    totalTuionFeeNodeduction.value = subtotal;
+
+    totalDiscount.value = Number(
+        (
+            (subtotal * (totalPercentDiscount.value / 100)) +
+            totalFixedDiscount.value
+        ).toFixed(2)
+    );
+
+    totalTuition.value = Number(
+        (subtotal - totalDiscount.value).toFixed(2)
+    );
+
+    totalCharges.value = Number(
+        (
+            totalTuition.value +
+            (totalTuition.value * (totalPercentOtherCharges.value / 100)) +
+            totalFixedOtherCharges.value
+        ).toFixed(2)
+    );
+
+    grandTotal.value = Number(
+        (totalCharges.value + forwardedBalance.value - totalPayment.value).toFixed(2)
+    );
+
+    // console.log(totalTuition.value)
+    // console.log(totalCharges.value)
+    // console.log(forwardedBalance.value)
+    // console.log(totalPayment.value)
+    // console.log(grandTotal.value)
 
     prelimAmount.value =
     midtermAmount.value =
@@ -539,6 +586,8 @@ const subtractPayments = () => {
 
     preLoading.value = false
     assessing.value = false
+
+    // console.log(grandTotal.value)
 }
 
 
@@ -1111,6 +1160,8 @@ const assessSOA = async () =>{
                             acs_enrid: enrolleeID.value,
                             user: userID.value
                         }
+                        // console.log(data)
+                        // console.log(grandTotal.value)
 
                         studentAssessmentSOA(data).then((res)=>{
                             if(res.status == 200){
@@ -1121,6 +1172,8 @@ const assessSOA = async () =>{
                                     }).then(()=>{
                                         assessing.value = false
                                         preLoading.value = false
+                                        resetSOAData()
+                                        loadData()
                                     });
                             }else{
                                 Swal.fire({
@@ -1128,9 +1181,11 @@ const assessSOA = async () =>{
                                     text: "Unknown error occured, try again later",
                                     icon: "error"
                                 }).then(()=>{
-                                    preLoading.value = true
-                                    resetSOAData()
-                                    loadData()
+                                    location.reload()
+                                    // assessing.value = false
+                                    // preLoading.value = true
+                                    // resetSOAData()
+                                    // loadData()
                                 });
                             }
                         })
@@ -1205,6 +1260,12 @@ const refreshState = async() =>{
     loadData()
 }
 
+const showSOA = ref(false)
+const generateSOA = () =>{
+    showModule.value = 4
+    hideButton.value = 1
+}
+
 </script>
 
 <template>
@@ -1269,8 +1330,8 @@ const refreshState = async() =>{
                                             The student's most recent account is automatically selected and displayed by default.
                                         </p>
                                     </div>
-                                    <div class="col-lg-6 col-md-12 ">
-                                        <div class="h-100 d-flex justify-content-end align-items-center" v-if="grandTotal > 0">
+                                    <div class="col-lg-6 col-md-12 " v-if="!assessing">
+                                        <div class="h-100 d-flex justify-content-end align-items-center">
                                             <div class="d-flex justify-content-end gap-2 w-75">
                                                 <!-- Add Payment button only in mode 2 -->
                                                 <button v-if="modeID === 1 && showModule == 1 && hideButton == 0" type="button" @click="settlement(true)"
@@ -1281,7 +1342,6 @@ const refreshState = async() =>{
                                                     class="neu-btn neu-green w-100 p-2">
                                                     <font-awesome-icon icon="fa-solid fa-money-bill"/> View Accounts
                                                 </button>
-                                                
                                                 <div v-if="modeID === 2 && assessedStatus == true && showModule == 1 && hideButton == 0">
                                                     <p class="dfw-bold">Date Assessed:
                                                         <span class="text-dark fw-normal">
@@ -1427,12 +1487,19 @@ const refreshState = async() =>{
                                         </div>
                                     </div>
 
-                                    <div class="mt-3">
-                                        <button class="neu-btn neu-green p-2" @click="assessSOA()" v-if="!assessing && modeID === 1">
-                                            <font-awesome-icon icon="fa-solid fa-wrench"/> Final Assessment
+
+                                    <div class="mt-3" v-if="!assessing || !preLoading">
+
+                                        <button class="neu-btn neu-blue p-2" @click="generateSOA()">
+                                            <font-awesome-icon icon="fa-solid fa-folder"/> Generate SOA
+                                        </button>
+
+                                        <button class="neu-btn neu-green p-2 mt-2" @click="assessSOA()" v-if="modeID === 1 && assessed != 1">
+                                            <font-awesome-icon icon="fa-solid fa-wrench"/>Assess Student 
                                         </button>
                                         <p class="fw-bold" v-if="assessing && modeID === 1">Assesing...</p>
                                     </div>
+
 
                                 </div>
 
@@ -1445,8 +1512,11 @@ const refreshState = async() =>{
                             <div class="d-flex flex-column w-100 p-3 neu-card-inner" v-if="!assessing">
                                 <div>
                                     <ul class="nav nav-tabs" id="myTab" role="tablist">
+                                        <li class="nav-item" role="presentation" @click="tabMode = 0">
+                                            <button class="nav-link text-dark active" id="sum-tab" data-bs-toggle="tab" data-bs-target="#sum" type="button" role="tab" aria-controls="sum" aria-selected="true">Total Summary</button>
+                                        </li>
                                         <li class="nav-item" role="presentation" @click="tabMode = 1">
-                                            <button class="nav-link text-dark active" id="subjects-tab" data-bs-toggle="tab" data-bs-target="#subjects" type="button" role="tab" aria-controls="subjects" aria-selected="true">Subjects</button>
+                                            <button class="nav-link text-dark" id="subjects-tab" data-bs-toggle="tab" data-bs-target="#subjects" type="button" role="tab" aria-controls="subjects" aria-selected="false">Subjects</button>
                                         </li>
                                         <li class="nav-item" role="presentation" @click="tabMode = 2">
                                             <button class="nav-link text-dark" id="misc-tab" data-bs-toggle="tab" data-bs-target="#misc" type="button" role="tab" aria-controls="misc" aria-selected="false">Miscellaneous</button>
@@ -1461,9 +1531,6 @@ const refreshState = async() =>{
                                             <button class="nav-link text-dark" id="scho-tab" data-bs-toggle="tab" data-bs-target="#scho" type="button" role="tab" aria-controls="scho" aria-selected="false">Scholarships</button>
                                         </li>
                                         <li class="nav-item" role="presentation" @click="tabMode = 0">
-                                            <button class="nav-link text-dark" id="sum-tab" data-bs-toggle="tab" data-bs-target="#sum" type="button" role="tab" aria-controls="sum" aria-selected="false">Total Summary</button>
-                                        </li>
-                                        <li class="nav-item" role="presentation" @click="tabMode = 0">
                                             <button class="nav-link text-dark" id="permit-tab" data-bs-toggle="tab" data-bs-target="#permit" type="button" role="tab" aria-controls="permit" aria-selected="false">Permit / Terms</button>
                                         </li>
                                         <li class="nav-item" role="presentation" @click="tabMode = 0">
@@ -1471,7 +1538,7 @@ const refreshState = async() =>{
                                         </li>
                                     </ul>
                                     <div class="tab-content" id="myTabContent">
-                                        <div class="tab-pane fade show active" id="subjects" role="tabpanel" aria-labelledby="subjects-tab">
+                                        <div class="tab-pane fade" id="subjects" role="tabpanel" aria-labelledby="subjects-tab">
                                             <div class="overflow-auto"  style="height: 700px;">
                                                 <table class="soa-summary-table">
                                                     <thead class="table-light">
@@ -1878,7 +1945,7 @@ const refreshState = async() =>{
                                                 </table>
                                             </div>
                                         </div>
-                                        <div class="tab-pane fade" id="sum" role="tabpanel" aria-labelledby="sum-tab">
+                                        <div class="tab-pane fade show active" id="sum" role="tabpanel" aria-labelledby="sum-tab">
                                             <div class="overflow-auto" style="height: 700px;">
                                                 <table class="soa-summary-table">
                                                     <thead>
@@ -2010,7 +2077,7 @@ const refreshState = async() =>{
                                                         <tr class="section-row deduction">
                                                             <td colspan="2">
                                                                 <i class="fa-solid fa-minus-circle me-2"></i>
-                                                                PREVIOUS ACCOUNT BALANCES
+                                                                Previous Account Balances
                                                             </td>
                                                         </tr>
 
@@ -2508,6 +2575,32 @@ const refreshState = async() =>{
                             </div>
                             <div class="d-flex flex-column justify-content-center align-items-center w-100 p-3 neu-card-inner" style="height: 770px;" v-else>
                                 <NeuLoader2 />
+                            </div>
+                        </div>
+                        <div class="col-lg-9 col-md-12"  v-if="showModule == 4">
+                            <div class="neu-card-inner" v-if="!assessing" >
+                                <div class="w-100 p-3 overflow-auto" style="height: 770px;">
+                                    <div class="w-100 d-flex flex-column justify-content-center align-items-center">
+                                        <statementOfAccount 
+                                            :headerData="selectedAccountHeader" 
+                                            :subjectsData="subjectsOnly" 
+                                            :miscData="filteredMisc"
+                                            :totalLecCostData="totalLecCost"
+                                            :totalLabCostData="totalLabCost"
+                                            :totalMiscCostData="totalMiscCost"
+                                            :totalCustomItemCostData="totalCustomItemCost"
+                                            :totalChargesData="totalCharges"
+                                            :grandTotalScholarshipData="grandTotalScholarship"
+                                            :grandTotalScholarshipPercentData="grandTotalScholarshipPercent"
+                                            :totalDiscountData="totalDiscount"
+                                            :totalPaymentData="totalPayment"
+                                            :grandTotalData="grandTotal"
+                                            :accountResData="accountRes"
+                                            :paymentDetailsData="paymentDetails"
+                                            :acsIdData="selectedAcsId"
+                                            />
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>

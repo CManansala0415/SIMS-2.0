@@ -3165,6 +3165,60 @@ const renderItemRequest = async (data) => {
     }
 }
 
+let getadvancedeposit = {}
+const getAdvanceDeposit = async (perid, enrid) => {
+    try {
+        await axios({
+            method: "GET",
+            url: 'api/get-advance-deposit/',
+            params: {
+                acs_personid: perid,
+                acs_enrid: enrid,
+            }
+        }).then(async (results) => {
+            // console.log(results.data)
+            getadvancedeposit = results.data
+        })
+        return getadvancedeposit
+    } catch (err) {
+        return err
+    }
+}
+
+let editadvancedeposit = {}
+const editAdvanceDeposit = async (data) => {
+    try {
+        await axios({
+            method: "POST",
+            url: 'api/edit-advance-deposit/',
+            data:data
+        }).then(async (results) => {
+            // console.log(results.data)s
+            editadvancedeposit = results.data
+        })
+        return editadvancedeposit
+    } catch (err) {
+        return err
+    }
+}
+
+let voidpaymentdetails = {}
+const voidPaymentDetails = async (data) => {
+    try {
+        await axios({
+            method: "POST",
+            url: 'api/void-payment-details/',
+            data:data
+        }).then(async (results) => {
+            // console.log(results.data)s
+            voidpaymentdetails = results.data
+        })
+        return voidpaymentdetails
+    } catch (err) {
+        return err
+    }
+}
+
 export {
 
     getApplicant,
@@ -3354,6 +3408,9 @@ export {
     studentAssessmentSOA,
     getEnrolleeID,
     studentAccountChecker,
-    renderItemRequest
+    renderItemRequest,
+    getAdvanceDeposit,
+    editAdvanceDeposit,
+    voidPaymentDetails
 }
 

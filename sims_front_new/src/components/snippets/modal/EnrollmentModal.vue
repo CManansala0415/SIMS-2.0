@@ -193,58 +193,33 @@ const enroll = () => {
         (enrollData.value.gradelvl)
     ) {
 
-        Swal.fire({
-            title: "Remaining Balance Notice",
-            html: `This applicant has an outstanding balance of <span class="fw-bold">${pesoConverter(balanceAmount.value)}</span>. The previous will be forwarded to the new account.`,
-            icon: "warning",
-            showCancelButton: true,
-            confirmButtonColor: '#cc103c',
-            confirmButtonText: 'Yes, Proceed'
-        }).then(async (result) => {
-            if (result.isConfirmed) {
-                enrollChecker.value = true
-                preLoading.value = true
-
-                Swal.fire({
-                    title: "Saving Updates",
-                    text: "Please wait while we check all necessary details.",
-                    allowOutsideClick: false,
-                    didOpen: () => {
-                        Swal.showLoading();
-                    }
-                });
-                
-                enrollData.value.personid = personID.value
-                enrollData.value.userid = userID.value
-                enrollApplicant(enrollData.value).then((results) => {
-
-                    if (results.data == 500) {
-                        // alert('error enrolling applicant')
-                        Swal.fire({
-                            title: "Update Failed",
-                            text: "Unknown error occured, try again later",
-                            icon: "error"
-                        }).then(()=>{
-                            Swal.close()
-                            // location.reload()
-                        });
-                    } else {
-                        // alert('Applicant Enrolled')
-                        // location.reload()
-                        Swal.fire({
-                            title: "Update Successful",
-                            text: "Changes applied, refreshing the page",
-                            icon: "success"
-                        }).then(()=>{
-                            Swal.close()
-                            location.reload()
-                        });
-                    }
-                })
-            }
-            
-            // close();
-        });
+        if(balanceAmount.value >0){
+            Swal.fire({
+                title: "Remaining Balance Notice",
+                html: `This applicant has an outstanding balance of <span class="fw-bold">${pesoConverter(balanceAmount.value)}</span> The previous will be forwarded to the new account.`,
+                icon: "warning",
+                showCancelButton: true,
+                confirmButtonColor: '#cc103c',
+                confirmButtonText: 'Yes, Proceed'
+            }).then(async (result) => {
+                if (result.isConfirmed) {
+                    initEnroll()
+                }
+            })
+        }else{
+            Swal.fire({
+                title: "Enrollment Notice",
+                html: `Are you sure you want to enroll this student?`,
+                icon: "warning",
+                showCancelButton: true,
+                confirmButtonColor: '#cc103c',
+                confirmButtonText: 'Yes, Proceed'
+            }).then(async (result) => {
+                if (result.isConfirmed) {
+                    initEnroll()
+                }
+            })   
+        }
 
         
 
@@ -257,6 +232,48 @@ const enroll = () => {
         })
     }
     
+}
+
+const initEnroll = () =>{
+    enrollChecker.value = true
+    preLoading.value = true
+
+    Swal.fire({
+        title: "Saving Updates",
+        text: "Please wait while we check all necessary details.",
+        allowOutsideClick: false,
+        didOpen: () => {
+            Swal.showLoading();
+        }
+    });
+    
+    enrollData.value.personid = personID.value
+    enrollData.value.userid = userID.value
+    enrollApplicant(enrollData.value).then((results) => {
+
+        if (results.data == 500) {
+            // alert('error enrolling applicant')
+            Swal.fire({
+                title: "Update Failed",
+                text: "Unknown error occured, try again later",
+                icon: "error"
+            }).then(()=>{
+                Swal.close()
+                // location.reload()
+            });
+        } else {
+            // alert('Applicant Enrolled')
+            // location.reload()
+            Swal.fire({
+                title: "Update Successful",
+                text: "Changes applied, refreshing the page",
+                icon: "success"
+            }).then(()=>{
+                Swal.close()
+                location.reload()
+            });
+        }
+    })
 }
 </script>
 <template>

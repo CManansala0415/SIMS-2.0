@@ -1,6 +1,7 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue';
 import Loader from '../loaders/Loading1.vue';
+import NeuLoader2 from '../loaders/NeuLoader2.vue';
 import { getUserID } from "../../../routes/user.js";
 import {
     addPayment,
@@ -9,7 +10,10 @@ import {
     getSetSeries,
     getUsedSeries,
     getCollectionStatus,
-    studentAccountChecker
+    studentAccountChecker,
+    getAdvanceDeposit,
+    editAdvanceDeposit,
+    voidPaymentDetails
 } from "../../Fetchers.js";
 import {
     pdfAutoPrint,
@@ -22,8 +26,7 @@ import {
 } from "../../Generators.js";
 import ProvisionalReceipt from '../forms/accountingforms/ProvisionalReceipt.vue';
 import OfficialReceipt from '../forms/accountingforms/OfficialReceipt.vue';
-import NeuLoader4 from '../loaders/NeuLoader4.vue';
-import NeuLoader2 from '../loaders/NeuLoader2.vue';
+
 const props = defineProps({
     accountData: {
     },
@@ -74,7 +77,18 @@ const setValues = () => {
     chequeNo.value = ''
     bankTransferName.value = ''
     bankTransferNo.value = ''
-    document.getElementById('fullPayment').checked = false;
+    amountPaidGrand.value = account.value.by_pass ? amountTobePaid.value : 0
+    // addedToListAdvDepTotal.value = 0
+    advanceDepositPayment.value = 0
+    
+    if(balance.value != 0 && !account.value.by_pass){
+        document.getElementById('fullPayment').checked = false;
+    }
+
+    if(!account.value.by_pass && billType.value == 1){
+        document.getElementById('advdeppayment').checked = false;
+    }
+
 }
 
 const personName = ref('')
@@ -83,6 +97,7 @@ const receiptOrSeries = ref([])
 const receiptPrSeries = ref([])
 const receiptSeries = ref([])
 const today = ref('');
+const advanceDeposit = ref([])
 
 onMounted(() => {
     loadData()
@@ -92,6 +107,9 @@ const loadData = () =>{
 
     paymentMode.value = ''
     amountPaid.value = 0
+    amountPaidGrand.value = 0
+    advanceDepositPayment.value = 0
+    
     bankTransferName.value = ''
     bankTransferNo.value = ''
     paymentMode.value = ''
@@ -169,55 +187,33 @@ const loadData = () =>{
                     receiptOrSeries.value.push(...series.or_series)
                     receiptPrSeries.value.push(...series.pr_series)
                     receiptSeries.value.push(...series.or_series, ...series.pr_series)
+                    
+                    getAdvanceDeposit().then(async(data)=>{
+                        savingAdvDep.value = true
+                        advanceDeposit.value = data
+                        addedToListAdvDep.value = data
+                        // set all adv and deposits sa true para ma calculate agad yung total nila and ready for use
+                        addedToListAdvDep.value = data.map(item => ({
+                            ...item,
+                            added_to_list: true,
+                            user: userID.value
+                        }));
+                        calculateAdvDepTotal()
 
-                    if (billType.value == 1) {
-                        if (receiptPrSeries.value.length <= 0) {
-                            Swal.fire({
-                                title: "Error",
-                                text: "Series not found, please setup the series first to proceed payment",
-                                icon: "error"
-                            }).then(() => {
-                                // location.reload()
-                                loadData()
-                            });
-                        } else {
-                            seriesNoStart.value = receiptPrSeries.value[0].sr_prefix + '-' + receiptPrSeries.value[0].sr_year + '-' + receiptPrSeries.value[0].sr_start
-                            seriesNoLimit.value = receiptPrSeries.value[0].sr_prefix + '-' + receiptPrSeries.value[0].sr_year + '-' + receiptPrSeries.value[0].sr_end
+                        // console.log(addedToListAdvDep.value);
+                        // console.log(addedToListAdvDepTotal.value);
 
-                            let exist = await getUsedSeries(receiptPrSeries.value[0].sr_start, receiptPrSeries.value[0].sr_end, receiptPrSeries.value[0].sr_year);
-                            let latestpattern = receiptPrSeries.value[0].sr_start; // default if no data found
-
-                            if (exist.data && exist.data.length > 0) {
-                                latestpattern = Math.max(...exist.data.map(item => Number(item.acy_series_pattern)));
-                            }
-
-                            seriesNoActual.value = receiptPrSeries.value[0].sr_prefix + '-' + receiptPrSeries.value[0].sr_year + '-' + (Number(latestpattern) + 1);
-                            checking.value = false
-                        }
-                    } else {
-                        if (receiptPrSeries.value.length <= 0) {
-                            Swal.fire({
-                                title: "Error",
-                                text: "Series not found, please setup the series first to proceed payment",
-                                icon: "error"
-                            }).then(() => {
-                                // location.reload()
-                                loadData()
-                                checking.value=false
-                            });
-                        } else {
-                            if (transact.data[0].acr_docstamp === 'underfined') {
+                        if (billType.value == 1) {
+                            if (receiptOrSeries.value.length <= 0) {
                                 Swal.fire({
                                     title: "Error",
-                                    text: "Unknown error occured, try again later",
+                                    text: "Series not found, please setup the series first to proceed payment",
                                     icon: "error"
                                 }).then(() => {
                                     // location.reload()
                                     loadData()
-                                    checking.value=false
                                 });
                             } else {
-                                !transact.data[0].acr_docstamp ? receiptType.value = 1 : receiptType.value = 2
                                 seriesNoStart.value = receiptOrSeries.value[0].sr_prefix + '-' + receiptOrSeries.value[0].sr_year + '-' + receiptOrSeries.value[0].sr_start
                                 seriesNoLimit.value = receiptOrSeries.value[0].sr_prefix + '-' + receiptOrSeries.value[0].sr_year + '-' + receiptOrSeries.value[0].sr_end
 
@@ -228,18 +224,61 @@ const loadData = () =>{
                                     latestpattern = Math.max(...exist.data.map(item => Number(item.acy_series_pattern)));
                                 }
 
-                                seriesNoActual.value = receiptOrSeries.value[0].sr_prefix + '-' + receiptOrSeries.value[0].sr_year + '-' + (Number(latestpattern) + 1)
+                                seriesNoActual.value = receiptOrSeries.value[0].sr_prefix + '-' + receiptOrSeries.value[0].sr_year + '-' + (Number(latestpattern) + 1);
                                 checking.value = false
+                            }
+                        } else {
+                            if (receiptPrSeries.value.length <= 0) {
+                                Swal.fire({
+                                    title: "Error",
+                                    text: "Series not found, please setup the series first to proceed payment",
+                                    icon: "error"
+                                }).then(() => {
+                                    // location.reload()
+                                    loadData()
+                                    checking.value=false
+                                });
+                            } else {
+                                if (transact.data[0].acr_docstamp === 'underfined') {
+                                    Swal.fire({
+                                        title: "Error",
+                                        text: "Unknown error occured, try again later",
+                                        icon: "error"
+                                    }).then(() => {
+                                        // location.reload()
+                                        loadData()
+                                        checking.value=false
+                                    });
+                                } else {
+                                    !transact.data[0].acr_docstamp ? receiptType.value = 2 : receiptType.value = 1
+                                    seriesNoStart.value = receiptPrSeries.value[0].sr_prefix + '-' + receiptPrSeries.value[0].sr_year + '-' + receiptPrSeries.value[0].sr_start
+                                    seriesNoLimit.value = receiptPrSeries.value[0].sr_prefix + '-' + receiptPrSeries.value[0].sr_year + '-' + receiptPrSeries.value[0].sr_end
 
+                                    let exist = await getUsedSeries(receiptPrSeries.value[0].sr_start, receiptPrSeries.value[0].sr_end, receiptPrSeries.value[0].sr_year);
+                                    let latestpattern = receiptPrSeries.value[0].sr_start; // default if no data found
+
+                                    if (exist.data && exist.data.length > 0) {
+                                        latestpattern = Math.max(...exist.data.map(item => Number(item.acy_series_pattern)));
+                                    }
+
+                                    seriesNoActual.value = receiptPrSeries.value[0].sr_prefix + '-' + receiptPrSeries.value[0].sr_year + '-' + (Number(latestpattern) + 1)
+                                    checking.value = false
+
+                                }
+                                
                             }
                         }
-                    }
 
-                    if (account.value.by_pass) {
-                        amountPaid.value = amountTobePaid.value
-                    } else {
-                        amountPaid.value = 0
-                    }
+                        if (account.value.by_pass) {
+                            amountPaid.value = amountTobePaid.value
+                        } else {
+                            amountPaid.value = 0
+                        }
+
+                        savingAdvDep.value= false
+                    })
+
+
                 })
 
 
@@ -274,11 +313,11 @@ const verifyReceiptSeries = async () => {
         let prseries = results.pr_series
 
         if (billType.value == 1) {
-            startseries = prseries[0].sr_prefix + '-' + prseries[0].sr_year + '-' + prseries[0].sr_start
-            limitseries = prseries[0].sr_prefix + '-' + prseries[0].sr_year + '-' + prseries[0].sr_end
-        } else {
             startseries = orseries[0].sr_prefix + '-' + orseries[0].sr_year + '-' + orseries[0].sr_start
             limitseries = orseries[0].sr_prefix + '-' + orseries[0].sr_year + '-' + orseries[0].sr_end
+        } else {
+            startseries = prseries[0].sr_prefix + '-' + prseries[0].sr_year + '-' + prseries[0].sr_start
+            limitseries = prseries[0].sr_prefix + '-' + prseries[0].sr_year + '-' + prseries[0].sr_end
         }
 
         start = startseries.split('-'); // splits by the hyphen
@@ -324,8 +363,44 @@ const verifyReceiptSeries = async () => {
 
 };
 
-
+const excessPayment = ref(0)
 const checkCounterStatus = () => {
+    var compare = parseFloat(amountTobePaid.value) - parseFloat(amountPaidGrand.value)
+    if(compare < 0){
+        Swal.fire({
+            title: "Overpayment Detected",
+            html: `The amount paid is greater than the balance. 
+            This will result to generate a new advance/deposit amount from the excess payment. 
+            Are you sure you want to proceed? <span class="fw-bold text-danger">This action is irreversible</span>`,
+            icon: "warning",
+            confirmButtonText: "Ok, Let's Proceed!",
+            showCancelButton: true,
+            cancelButtonColor: "#d33",
+        }).then(async (result) => {
+            if (result.isConfirmed) {
+                // var y = Math.abs(compare)
+                // excessPayment.value = Math.floor(y * 100) / 100;
+                excessPayment.value = Math.abs(compare.toFixed(2))
+                proceedPayment()
+            }
+        })
+    }else{
+        Swal.fire({
+            title: "Payment Confirmation",
+            html: `Are you sure you want to proceed with a payment of <span class="fw-bold">${pesoConverter(amountPaidGrand.value)}</span>?`,
+            icon: "warning",
+            confirmButtonText: "Ok, Let's Proceed!",
+            showCancelButton: true,
+            cancelButtonColor: "#d33",
+        }).then(async (result) => {
+            if (result.isConfirmed) {
+                proceedPayment()
+            }
+        })
+    }
+}
+
+const proceedPayment = () =>{
     disabler.value = true
     // checking.value = true
     Swal.fire({
@@ -361,7 +436,7 @@ const statusChange = ref(false)
 const updatedBalance = ref(0)
 const presentBalance = ref(0)
 const balanceChange = ref(false)
-
+const advanceDepositPayment = ref(0)
 const balanceChecker = async(personid, enrid) =>{
     // check if may changes sa statement, it means ginalaw ng iba or ni registrar
     return studentAccountChecker(personid,enrid).then((res)=>{ 
@@ -388,17 +463,33 @@ const balanceChecker = async(personid, enrid) =>{
    
 }
 
+const validateAdvDep = (data) => {
+    return addedToListAdvDep.value
+        .filter(item => item.added_to_list === true)
+        .every(item =>
+            data.some(
+                adv => adv.depadv_id === item.depadv_id
+            )
+        );
+};
+
 const initPayment = () => {
+    if(billType.value == 1){
+        var finalbalance =  amountTobePaid.value - amountPaidGrand.value
+        if(finalbalance < 0){
+            finalbalance = amountTobePaid.value // means overpayment automatic ang total payment is equal sa amount to be paid
+        }
+    }else{
+         var finalbalance = amountTobePaid.value - amountPaid.value
+    }
 
+    // var balance = amountTobePaid.value - amountPaidGrand.value
+    // console.log(finalbalance)
+    // console.log(amountTobePaid.value)
+    // console.log(amountPaidGrand.value)
 
-    var balance = amountTobePaid.value - amountPaid.value
-    var x = {}
-
-    if (amountPaid.value && receiptType.value && paymentMode.value) {
-        verifyReceiptSeries().then((seriesno) => {
-            // console.log(account.value.per_id)
-            // console.log(account.value.enr_id)
-            // console.log(seriesno); // now this will log the correct series
+    if (receiptType.value && paymentMode.value) {
+        verifyReceiptSeries().then((seriesno) => { //activate check series
             if (seriesno.status == 200) {
                 if(billType.value == 1){ // activate balance checking sa tuition
                     balanceChecker(account.value.per_id, account.value.enr_id).then(()=>{
@@ -409,41 +500,63 @@ const initPayment = () => {
                                 icon: "warning",
                                 confirmButtonText: "Refresh Now"
                             }).then(() => {
-                                loadData()
+                                // loadData()
+                                location.reload()
                             });
                         }else{
-                            var x = {
-                                ...account.value,
-                                acy_accid: accountId.value,
-                                acy_mode: paymentMode.value,
-                                acy_receipt: receiptType.value,
-                                acy_payment: amountPaid.value,
-                                acy_amount: amountTobePaid.value,
-                                acr_paystatus: amountTobePaid.value == amountPaid.value ? 2 : 1,
-                                acy_partial: amountTobePaid.value == amountPaid.value ? 2 : 1,
-                                acy_cashier: userID.value,
-                                acy_cashiername: userName.value,
-                                acy_balance: balance,
-                                acy_billtype: billType.value,
+                            getAdvanceDeposit().then((advdep)=>{
+                                const isValid = validateAdvDep(advdep); // if true it means walang nag bago sa ginamit na advance deposit as payment
+                                if(!isValid){
+                                    Swal.fire({
+                                        title: "Advance / Deposit Changes Detected",
+                                        text: "Advance / Deposit has been modified by another user or has been used. Please refresh the page to see the latest updates.",
+                                        icon: "warning",
+                                        confirmButtonText: "Refresh Now"
+                                    }).then(() => {
+                                        // loadData()
+                                        location.reload()
+                                    });     
+                                }else{
+                                    var x = {
+                                        ...account.value,
+                                        acy_accid: accountId.value,
+                                        acy_mode: paymentMode.value,
+                                        acy_receipt: receiptType.value,
+                                        acy_payment: amountPaidGrand.value,
+                                        acy_amount: amountTobePaid.value,
+                                        acr_paystatus: amountTobePaid.value == finalbalance ? 2 : 1,
+                                        acy_partial: amountTobePaid.value == finalbalance ? 2 : 1,
+                                        acy_cashier: userID.value,
+                                        acy_cashiername: userName.value,
+                                        acy_balance: finalbalance,
+                                        acy_billtype: billType.value,
 
-                                acy_series: seriesno.series,
-                                acy_series_prefix: seriesno.prefix,
-                                acy_series_year: seriesno.year,
-                                acy_series_pattern: seriesno.pattern,
+                                        acy_series: seriesno.series,
+                                        acy_series_prefix: seriesno.prefix,
+                                        acy_series_year: seriesno.year,
+                                        acy_series_pattern: seriesno.pattern,
 
-                                acy_cheque_no: chequeNo.value,
-                                acy_cheque_bank: chequeBankName.value,
-                                acy_bank_no: bankTransferNo.value,
-                                acy_transferred_bank: bankTransferName.value,
-                                acy_remarks: byPassRemarks.value,
+                                        acy_cheque_no: chequeNo.value,
+                                        acy_cheque_bank: chequeBankName.value,
+                                        acy_bank_no: bankTransferNo.value,
+                                        acy_transferred_bank: bankTransferName.value,
+                                        acy_remarks: byPassRemarks.value,
+                                        
+                                        acy_overpayment: excessPayment.value? excessPayment.value:0,
 
-                            }
+                                        adv_dep:{
+                                            ...addedToListAdvDep.value
+                                        }
 
-                            // console.log(seriesno.series)
-                            // console.log(x)
+                                    }
 
-                            latestPayment.value = x
-                            renderPayment(x)
+                                    // console.log(seriesno.series)
+                                    // console.log(x)
+
+                                    latestPayment.value = x
+                                    renderPayment(x)
+                                }
+                            })
                         }
                     })    
                 }else{ // else payment for request, no need to check balance
@@ -458,7 +571,7 @@ const initPayment = () => {
                         acy_partial: amountTobePaid.value == amountPaid.value ? 2 : 1,
                         acy_cashier: userID.value,
                         acy_cashiername: userName.value,
-                        acy_balance: balance,
+                        acy_balance: finalbalance,
                         acy_billtype: billType.value,
 
                         acy_series: seriesno.series,
@@ -766,8 +879,8 @@ const renderPayment = (paymentdata) => {
 
                             setTimeout(() => {
                                 Swal.close();
-                                // location.reload();
-                                loadData()
+                                location.reload();
+                                // loadData()
                             }, 1000);
                         })
                         
@@ -811,6 +924,205 @@ const renderPayment = (paymentdata) => {
 
 }
 
+const addAdvDep = ref(0)
+const savingAdvDep = ref(false)
+const saveAdvanceDeposit = (mode, id) =>{
+    // 1 add 2 edit 3 delete
+    let x = {
+        depadv_personid:account.value.per_id,
+        depadv_enrid:account.value.enr_id,
+        depadv_acsid:account.value.acs_id,
+        depadv_amount:addAdvDep.value,
+        depadv_user:userID.value,
+        depadv_mode:mode,
+        depadv_id:id? id:null
+    }
+
+    Swal.fire({
+        title: "Advance Deposit Confirmatiob",
+        text: "Are you sure you want to save this amount for this account?",
+        icon: "warning",
+        showCancelButton: true,
+        confirmButtonColor: "#3085d6",
+        cancelButtonColor: "#d33",
+        confirmButtonText: "Yes, Im Going to save it!"
+    }).then(async (result) => {
+
+        if (result.isConfirmed) {
+
+            savingAdvDep.value = true
+            Swal.fire({
+                title: "Saving Update...",
+                text: "Please wait while we process your entry.",
+                allowOutsideClick: false,
+                didOpen: () => Swal.showLoading()
+            });
+
+            editAdvanceDeposit(x).then((res)=>{       
+                if (res.status == 200) {
+                    Swal.fire({
+                        title: "Update Successful",
+                        text: "Changes applied, refreshing the page",
+                        icon: "success"
+                    }).then(()=>{
+                        getAdvanceDeposit().then((e)=>{
+                            Swal.close();
+                            advanceDeposit.value = e
+                            savingAdvDep.value = false
+                        })
+                    });
+
+
+                } else {
+                    Swal.fire({
+                        title: "Update Failed",
+                        text: "Unknown error occured, try again later",
+                        icon: "error"
+                    }).then(()=>{
+                        Swal.close();
+                        getAdvanceDeposit().then((e)=>{
+                            Swal.close();
+                            advanceDeposit.value = e
+                            savingAdvDep.value = false
+                        })
+                    });
+                }
+            })
+        }
+    })
+}
+
+const addedToListAdvDep = ref([])
+const addedToListAdvDepTotal = ref(0)
+
+const calculateAdvDepTotal = () => {
+    addedToListAdvDepTotal.value = addedToListAdvDep.value.reduce(
+        (total, item) => {
+            if (item.added_to_list && item.depadv_status == 1) {
+                return total + parseFloat(item.depadv_amount || 0);
+            }
+            return total;
+        },
+        0
+    );
+};
+
+const addToList = (check, data) => {
+    
+    document.getElementById('advdeppayment').checked = false;
+
+    const item = addedToListAdvDep.value.find(
+        item => item.depadv_id === data.depadv_id
+    );
+
+    if (item) {
+        item.added_to_list = check === 1;
+    }
+    resetAll()
+    calculateAdvDepTotal();
+
+    // console.log(addedToListAdvDep.value);
+    // console.log(addedToListAdvDepTotal.value);
+
+};
+
+const resetAll = () =>{
+    advanceDepositPayment.value = parseFloat(0)
+    amountPaid.value = account.value.by_pass? parseFloat(amountTobePaid.value): parseFloat(0)
+    amountPaidGrand.value = account.value.by_pass? parseFloat(amountTobePaid.value): parseFloat(0)
+}
+const amountPaidGrand = ref(0)
+const computeAddedAdvDep = (check) =>{
+    if(check == true){
+        advanceDepositPayment.value = parseFloat(addedToListAdvDepTotal.value)
+        amountPaidGrand.value = parseFloat(amountPaid.value) + parseFloat(addedToListAdvDepTotal.value)
+    }else{
+        amountPaidGrand.value = parseFloat(amountPaid.value)
+        advanceDepositPayment.value = parseFloat(0)
+    }
+
+    // console.log(amountPaid.value)
+    // console.log(amountPaidGrand.value)
+    // console.log(advanceDepositPayment.value)
+}
+
+const resetDepAdv = () =>{
+    if(amountPaid.value == 0){
+        amountPaid.value = 0
+    }
+    
+    advanceDepositPayment.value = parseFloat(0)
+    amountPaidGrand.value = parseFloat(amountPaid.value)
+    if(billType.value == 1){
+        document.getElementById('advdeppayment').checked = false;
+    }
+    document.getElementById('fullPayment').checked = false;
+}
+
+const fullPaymentCompute = (check) =>{
+    if(billType.value == 1){ //applicable lang sa tuition
+        var x =  document.getElementById('advdeppayment').checked;
+        var addAdvDepVal = x == true? parseFloat(addedToListAdvDepTotal.value) : 0
+    }else{
+        var x = false
+        var addAdvDepVal = 0
+    }
+    
+    if(check == true){
+        amountPaid.value = parseFloat(amountTobePaid.value)
+        amountPaidGrand.value = parseFloat(amountPaid.value) + parseFloat(addAdvDepVal)
+    }else{
+        amountPaid.value = parseFloat(0)
+        amountPaidGrand.value = parseFloat(0)
+        advanceDepositPayment.value = parseFloat(0)
+    }
+
+    if(x){
+        advanceDepositPayment.value = parseFloat(addedToListAdvDepTotal.value)
+    }else{
+        advanceDepositPayment.value = parseFloat(0)
+    }
+}
+
+const voidPayment = (data) =>{
+    Swal.fire({
+        title: "Void Payment Confirmation",
+        html: `Are you sure you want to void this payment? This Action is <span class="fw-bold text-danger">irreversible</span>`,
+        icon: "warning",
+        confirmButtonText: "Ok, Let's Proceed!",
+        showCancelButton: true,
+        cancelButtonColor: "#d33",
+    }).then(async (result) => {
+        if (result.isConfirmed) {
+            checking.value = true
+            voidPaymentDetails(data).then((res)=>{
+                if (res.status == 200) {
+                    Swal.fire({
+                        title: "Update Successful",
+                        text: "Changes applied, refreshing the page",
+                        icon: "success"
+                    }).then(()=>{
+                        Swal.close();
+                        location.reload()
+                        checking.value = false
+                    });
+
+
+                } else {
+                    Swal.fire({
+                        title: "Update Failed",
+                        text: "Unknown error occured, try again later",
+                        icon: "error"
+                    }).then(()=>{
+                        Swal.close();
+                        location.reload()
+                        checking.value = false
+                    });
+                }
+            })
+        }
+    })
+}
 </script>
 
 <template>
@@ -825,6 +1137,10 @@ const renderPayment = (paymentdata) => {
                 <li class="nav-item" role="presentation">
                     <button class="nav-link" id="history-tab" data-bs-toggle="tab" data-bs-target="#history"
                         type="button" role="tab" aria-controls="history" aria-selected="false">History</button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="advance-tab" data-bs-toggle="tab" data-bs-target="#advance"
+                        type="button" role="tab" aria-controls="advance" aria-selected="false">Deposit / Advance</button>
                 </li>
                 <li class="nav-item" role="presentation">
                     <button class="nav-link" id="receipt-tab" data-bs-toggle="tab" data-bs-target="#receipt"
@@ -852,12 +1168,12 @@ const renderPayment = (paymentdata) => {
                                     <label class="text-xs mb-1">Receipt Type</label>
                                     <select class="neu-input neu-select" v-model="receiptType" disabled required>
                                         <option value="" disabled>-- Select Receipt Type --</option>
-                                        <option value="1">Provisional (PR)</option>
-                                        <option value="2">Official (OR)</option>
+                                        <option value="1">Official (OR)</option>
+                                        <option value="2">Provisional (PR)</option>
                                     </select>
                                 </div>
 
-                                <div class="col-12">
+                                <div class="col-12 mb-3">
                                     <label class="text-xs mb-1">Mode of Payment</label>
                                     <select class="neu-input neu-select" @change="setValues()" v-model="paymentMode"
                                         :disabled="balance == 0" required>
@@ -867,6 +1183,35 @@ const renderPayment = (paymentdata) => {
                                         <option value="3">Cheque</option>
                                         <option value="4">Credit</option>
                                     </select>
+                                </div>
+
+                                <div class="col-12" v-if="billType == 1">
+                                    <label class="text-xs mb-1">Advance / Deposit</label>
+                                    <div class="w-100 neu-card-inner d-flex flex-column justify-content-center align-items-center p-3">
+                                        <div style="height: 200px; width: 100%; overflow: auto;" v-if="Object.keys(advanceDeposit).length">
+                                            <div v-for="(adv, index) in advanceDeposit" class="w-100 p-3 border-0 border-bottom">
+                                                <div class="form-check form-switch" v-if="adv.depadv_status != 2" >
+                                                    <input class="form-check-input" type="checkbox" :id="index" checked
+                                                    @change="addToList($event.target.checked ? 1 : 2, adv)">
+                                                    <label class="form-check-label" :for="index">
+                                                        <span class="fw-bold">{{ pesoConverter(adv.depadv_amount) }}</span> | 
+                                                        {{ formatDateTime(adv.depadv_dateadded) }}
+                                                    </label>
+                                                </div>
+                                                <div v-else>
+                                                    <span>Already Spent 
+                                                        <span class="fw-bold fst-italic">{{ pesoConverter(adv.depadv_amount) }}</span> on 
+                                                        <span class="fw-bold fst-italic">{{ formatDateTime(adv.depadv_dateupdated) }}</span>
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div style="height: 200px; width: 100%; overflow: auto;" v-else>
+                                            <div class="w-100 p-3 border-0 border-bottom">
+                                                <span>No Data Found</span>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
 
                             </div>
@@ -880,41 +1225,77 @@ const renderPayment = (paymentdata) => {
                                 Payment Details
                             </h6>
 
-                            <label class="text-xs mb-1">
+                            <!-- <label class="text-xs mb-1">
                                 Actual Payment
-                            </label>
+                            </label> -->
 
                             <div class="d-flex gap-3 align-items-center">
 
-                                <input v-model.number="amountPaid" required type="number" step="0.01" min="0"
-                                    :max="amountTobePaid" class="neu-input amount-text flex-grow-1"
-                                    :disabled="(balance == 0 || account.by_pass) && paymentMode" @input="
-                                    if (amountPaid < 0) amountPaid = 0;
-                                        if (amountPaid > amountTobePaid) amountPaid = amountTobePaid;
-                                        " />
+                                <div class="d-flex flex-column gap-1 w-75">
 
-                                <div class="form-check d-flex align-items-center gap-2 w-75">
-                                    <input class="form-check-input" type="checkbox" id="fullPayment" v-if="balance != 0 && !account.by_pass"
-                                        :disabled="disabler"
-                                        @change="amountPaid = $event.target.checked ? amountTobePaid : 0" />
+                                    <label for="basic-url" class="form-label">Actual Payment</label>
+                                    <div class="input-group w-100 mb-2">
+                                        <span class="input-group-text" id="basic-addon3">₱</span>
+                                        <input type="number" class="form-control amount-text" @change="resetDepAdv()"
+                                            v-model.number="amountPaid" required step="0.01" min="0" :max="amountTobePaid"
+                                            :disabled="(balance == 0 || account.by_pass) && paymentMode" @input="
+                                            if (amountPaid < 0) amountPaid = 0;
+                                                if (amountPaid > amountTobePaid) amountPaid = amountTobePaid;
+                                                ">
+                                    </div>
 
-                                    <label class="form-check-label fw-semibold" for="fullPayment" v-if="balance != 0 && !account.by_pass">
-                                        Full Payment
-                                    </label>
-                                    <label class="form-check-label fw-semibold" for="fullPayment" v-else>
-                                        Total Amount
-                                    </label>
+                                    <label for="basic-url" class="form-label" v-if="billType == 1">Advance / Deposit</label>
+                                    <div class="input-group w-100 mb-2" v-if="billType == 1">
+                                        <span class="input-group-text" id="basic-addon3">₱</span>
+                                        <input v-model.number="advanceDepositPayment" class="form-control"
+                                        type="number" disabled="true" readonly="true">
+                                    </div>
 
+                                    <label for="basic-url" class="form-label">Total Payment</label>
+                                    <div class="input-group w-100 mb-2">
+                                        <span class="input-group-text" id="basic-addon3">₱</span>
+                                        <input :value="amountPaidGrand" class="form-control" type="number" disabled="true" readonly="true">
+                                    </div>
+                                    
+                                </div>
+
+                                <div class="form-check d-flex align-items-center gap-2 w-75 justify-content-around">
+                                    <div class="w-100">
+                                        <input class="form-check-input" type="checkbox" id="fullPayment" v-if="balance != 0 && !account.by_pass"
+                                            :disabled="disabler"
+                                            @change="fullPaymentCompute($event.target.checked)" />
+
+                                        <label class="form-check-label fw-semibold" for="fullPayment" v-if="balance != 0 && !account.by_pass">
+                                            Full Payment
+                                        </label>
+                                        <label class="form-check-label fw-semibold" for="fullPayment" v-else>
+                                            Total Amount
+                                        </label>
+                                    </div>
+                                    <div class="w-100" v-if="billType == 1">
+                                        <input class="form-check-input" type="checkbox" id="advdeppayment" v-if="balance != 0"
+                                            :disabled="disabler || !Object.keys(advanceDeposit).length"
+                                            @change="computeAddedAdvDep($event.target.checked)" />
+
+                                        <label class="form-check-label fw-semibold" for="advdeppayment" v-if="balance != 0">
+                                            Use Advance / Deposit
+                                        </label>
+                                    </div>
                                 </div>
 
                             </div>
 
-                            <small class="text-success" v-if="amountPaid === amountTobePaid">
+                            <small class="text-success" v-if="amountPaidGrand == amountTobePaid">
                                 Paying full outstanding balance
                             </small>
-
-                            <small class="text-warning" v-else-if="amountPaid > 0">
+                            <small class="text-success" v-else-if="amountPaidGrand > amountTobePaid">
+                                Paying full outstanding balance <span class="text-dark"> but with overpayment</span>
+                            </small>
+                            <small class="text-warning" v-else-if="(amountPaidGrand < amountTobePaid)&&(amountPaidGrand != 0)">
                                 Partial payment
+                            </small>
+                            <small class="text-danger" v-else>
+                                Please Enter payment
                             </small>
 
                         </div>
@@ -1008,7 +1389,7 @@ const renderPayment = (paymentdata) => {
                                         <small>Amount Paid</small>
 
                                         <h5>
-                                            {{ pesoConverter(amountPaid) }}
+                                            {{ pesoConverter(amountPaidGrand) }}
                                         </h5>
 
                                     </div>
@@ -1022,7 +1403,7 @@ const renderPayment = (paymentdata) => {
                                         <small>Remaining Balance</small>
 
                                         <h5>
-                                            {{ pesoConverter(amountTobePaid - amountPaid) }}
+                                            {{ pesoConverter(amountTobePaid - amountPaidGrand) }}
                                         </h5>
 
                                     </div>
@@ -1079,12 +1460,12 @@ const renderPayment = (paymentdata) => {
                     <div class="table-responsive d-flex flex-column justify-content-between" >
                         <div class="p-3 h-100">
                             <div class="p-3 row border-0 border-bottom" v-if="!Object.keys(payment).length">
-                                <div class="col-md-12 mb-lg-0 mb-md-2 d-flex flex-column justify-content-center gap-2 align-items-start">
+                                <div class="col-md-12 mb-lg-0 mb-md-2 d-flex flex-column justify-content-center gap-2 align-items-center text-center">
                                     No Payment Made
                                 </div>
                             </div>
                             <div class="p-3 row border-0 border-bottom" v-if="Object.keys(payment).length" v-for="(py, index) in payment">
-                                <div class="col-lg-4 col-md-12 mb-lg-0 mb-md-2 d-flex flex-column justify-content-center gap-2 align-items-center">
+                                <div class="col-lg-3 col-md-12 mb-lg-0 mb-md-2 d-flex flex-column justify-content-center gap-2 align-items-center">
                                     <span class="payment-mode-badge"
                                         :class="{
                                             'cash': py.acy_mode == 1,
@@ -1167,10 +1548,13 @@ const renderPayment = (paymentdata) => {
 
                                     </div>
                                 </div>
-                                <div class="col-lg-4 col-md-12 mb-lg-0 mb-md-2 d-flex flex-column justify-content-center">
+                                <div class="col-lg-3 col-md-12 mb-lg-0 mb-md-2 d-flex flex-column justify-content-center">
                                     <span>Previous Balance:  <span class="fw-bold">{{ pesoConverter(py.acy_amount) }}</span></span>
                                     <span>Amount Paid:  -<span class="fw-bold text-danger">{{ pesoConverter(py.acy_payment) }}</span></span>
                                     <span>Remaining Balance <span class="text-success fw-bold">{{ pesoConverter(py.acy_balance) }}</span></span>
+                                </div>
+                                <div class="col-lg-2 col-md-12 mb-lg-0 mb-md-2 d-flex flex-column justify-content-center">
+                                    <button type="button" class="p-2 neu-btn neu-red" @click="voidPayment(py)"><font-awesome-icon icon="fa-solid fa-trash" /> Void Payment</button>
                                 </div>
                             </div>
                         </div>
@@ -1182,6 +1566,123 @@ const renderPayment = (paymentdata) => {
                             <span class="fw-bold">Remaining Balance: <span class="text-danger">{{ balance.toFixed(2)
                             }}</span>
                             </span>
+                        </div>
+                    </div>
+                </div>
+                <div class="tab-pane fade" id="advance" role="tabpanel" aria-labelledby="advance-tab">
+                    <div class="overflow-auto"  style="height: 700px;">
+                        <!-- <table class="soa-summary-table" v-if="!savingAdvDep">
+                            <thead>
+                                <tr>
+                                    <th colspan="2">Add Advance / Deposit</th>
+                                    <th colspan="4">
+                                        <div class="d-flex gap-2 w-100 align-items-center justify-content-end">
+                                            <input class="neu-input" v-model="addAdvDep" placeholder="Enter Amount here..." type="number" step="0.01" min="0"
+                                                oninput="this.value = Math.abs(this.value)"
+                                                @focusout="
+                                                    e => {
+                                                        let v = Number(e.target.value);
+                                                        if (v < 0) v = 0;
+                                                        if (v > 999999) v = 999999;
+                                                        e.target.value = v;
+                                                        addAdvDep = v;
+                                                    }
+                                                "/>
+                                            <button class="neu-btn neu-blue p-2" @click="saveAdvanceDeposit(1)" style="width:150px;">
+                                                <span><font-awesome-icon  icon="fa-solid fa-plus"/> Add </span>
+                                            </button>
+                                        </div>
+                                    </th>
+                                </tr>
+                                <tr>
+                                    <td>Amount</td>
+                                    <td>Added By</td>
+                                    <td>Date Added</td>
+                                    <td>Updated By</td>
+                                    <td>Date Updated</td>
+                                    <td>Status</td>
+                                    <td>Actions</td>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-for="c in advanceDeposit">
+                                    <td>{{ pesoConverter( c.depadv_amount) }}</td>
+                                    <td>{{ c.depadv_addedby }}</td>
+                                    <td>{{ formatDateTime(c.depadv_dateadded) }}</td>
+                                    <td>{{ c.depadv_updatedby }}</td>
+                                    <td>{{ formatDateTime(c.depadv_dateupdated) }}</td>
+                                    <td>{{ c.status }}</td>
+                                    <td>
+                                       <div class="w-100 d-flex justify-content-around align-items-center gap-2">
+                                            <button title="edit" class="neu-btn-sm neu-blue" @click="saveAdvanceDeposit(2, c.depadv_id)"><font-awesome-icon icon="fa-solid fa-wrench" /></button>
+                                            <button title="delete" class="neu-btn-sm neu-red" @click="saveAdvanceDeposit(3, c.depadv_id)"><font-awesome-icon icon="fa-solid fa-trash" /></button>
+                                       </div>
+                                    </td>
+                                </tr>
+                                <tr v-if="!Object.keys(advanceDeposit).length">
+                                    <td colspan="6" class="text-center fw-bold">No Data Found</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <div v-else class="w-100 h-100 d-flex justify-content-center align-items-center">
+                            <NeuLoader2/>
+                        </div> -->
+                        <div class="p-2 mt-3">
+                            <!-- HISTORY -->
+                            <div v-if="!savingAdvDep" class="d-flex flex-column gap-3">
+                                <div v-for="c in advanceDeposit" :key="c.depadv_id" class="border-0 border-bottom p-3" v-if="advanceDeposit.length != 0">
+                                    <div class="d-flex justify-content-around align-items-center">
+                                        <div class="w-50 text-start d-flex align-items-center">
+                                            <h6 class="fw-bold text-success m-0">
+                                                {{ pesoConverter(c.depadv_amount) }}
+                                            </h6>
+                                        </div>
+                                        <div class="text-muted small text-start w-75">
+                                            <div>
+                                                <strong>Added By:</strong>
+                                                {{ c.addedby_name }}
+                                            </div>
+                                            <div>
+                                                <strong>Date Added:</strong>
+                                                {{ formatDateTime(c.depadv_dateadded) }}
+                                            </div>
+                                            <div>
+                                                <strong>Used By:</strong>
+                                                {{ c.updatedby_name? c.updatedby_name: 'N/A'  }}
+                                            </div>
+                                            <div>
+                                                <strong>Date Used:</strong>
+                                                {{ c.depadv_dateupdated? formatDateTime(c.depadv_dateupdated): 'N/A'  }}
+                                            </div>
+                                        </div>
+                                        <div class="w-25 d-flex align-items-center">
+                                            <span class="badge" :class="c.depadv_status == 1
+                                                ? 'bg-success'
+                                                : 'bg-secondary'">
+                                                {{ c.depadv_status == 1? 'Available' : 'Used' }}
+                                            </span>
+                                        </div>
+                                        <!-- <div class="w-25 d-flex align-items-center">
+                                            <button class="neu-btn-sm neu-red" title="Delete Deposit"
+                                                @click="saveAdvanceDeposit(3, c.depadv_id)">
+                                                <font-awesome-icon icon="fa-solid fa-trash" />
+                                            </button>
+                                        </div> -->
+                                    </div>
+                                </div>
+
+                                <div v-if="advanceDeposit.length == 0" class="neu-card text-center py-5 text-muted">
+                                    <font-awesome-icon icon="fa-solid fa-wallet" class="fs-1 mb-3" />
+                                    <br>
+                                    No advance deposits have been recorded.
+                                </div>
+
+                            </div>
+
+                            <div v-else class="py-5 d-flex justify-content-center">
+                                <NeuLoader2 />
+                            </div>
+
                         </div>
                     </div>
                 </div>
@@ -1419,5 +1920,42 @@ const renderPayment = (paymentdata) => {
 .receipt-badge.official {
     background:#dff8ed;
     color:#058657;
+}
+
+.soa-summary-table {
+    width:100%;
+    border-collapse:separate;
+    border-spacing:0 8px;
+}
+
+
+.soa-summary-table thead th {
+    font-size:.75rem;
+    text-transform:uppercase;
+    color:#777;
+    padding:10px;
+}
+
+
+.soa-summary-table tbody tr:not(.section-row) {
+    background:#edeef7;
+    box-shadow:
+        3px 3px 8px rgba(0,0,0,.08),
+        -3px -3px 8px rgba(255,255,255,.8);
+}
+
+
+.soa-summary-table td {
+    padding:12px 15px;
+}
+
+
+.soa-summary-table tbody tr td:first-child {
+    border-radius:12px 0 0 12px;
+}
+
+
+.soa-summary-table tbody tr td:last-child {
+    border-radius:0 12px 12px 0;
 }
 </style>

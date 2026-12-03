@@ -117,6 +117,7 @@ Route::middleware(['auth:sanctum'])->get('/get-archive-merge/{id}', [RegistrarCo
 Route::middleware(['auth:sanctum'])->get('/get-alumni-students/{limit}/{offset}/{fname}/{mname}/{lname}/{mode}', [RegistrarController::class,'getAlumniStudents']);
 
 
+Route::middleware(['auth:sanctum'])->post('/void-payment-details', [TransactionsController::class,'voidPaymentDetails']);
 Route::middleware(['auth:sanctum'])->get('/get-accounts-details', [TransactionsController::class,'getAccountsDetails']);
 Route::middleware(['auth:sanctum'])->get('/get-accounts-price', [TransactionsController::class,'getPriceDetails']);
 Route::middleware(['auth:sanctum'])->get('/get-accounts-fee/{limit}/{offset}/{search}', [TransactionsController::class,'getFeeDetails']);
@@ -152,6 +153,8 @@ Route::middleware(['auth:sanctum'])->post('/student-assessment', [FinanceControl
 Route::middleware(['auth:sanctum'])->post('/student-assessment-soa', [FinanceController::class,'studentAssessmentSOA']);
 Route::middleware(['auth:sanctum'])->get('/student-account-checker', [FinanceController::class,'studentAccountChecker']);
 Route::middleware(['auth:sanctum'])->post('/render-item-request', [FinanceController::class,'renderItemRequest']);
+Route::middleware(['auth:sanctum'])->get('/get-advance-deposit', [FinanceController::class,'getAdvanceDeposit']);
+Route::middleware(['auth:sanctum'])->post('/edit-advance-deposit', [FinanceController::class,'editAdvanceDeposit']);
 
 Route::middleware(['auth:sanctum'])->post('/add-clinical-students', [ClinicController::class,'addStudentClinicalRecord']);
 Route::middleware(['auth:sanctum'])->post('/add-clinical-employee', [ClinicController::class,'addEmployeeClinicalRecord']);

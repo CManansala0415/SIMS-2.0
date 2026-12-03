@@ -299,22 +299,62 @@ class TransactionsController extends Controller
                 ->where('acs_id','=', $request['acy_accid'])
                 ->first();
 
-                if(($check->acs_balance != $request['acs_balance'])||($check->acs_status != $request['acs_status'])){
+                if(($check->acs_balance != $request['acy_amount'])||($check->acs_status != $request['acs_status'])){
                     $status = 400;
                 }else{
-                    $settlement = DB::table('def_accounts_settlement')
-                    ->where('acs_id','=', $request['acy_accid'])
-                    ->update([
-                        "acs_mode" => $request['acy_mode'],
-                        "acs_receipt" => $request['acy_receipt'],
-                        // "acs_amount" => $request['acy_payment'],
-                        "acs_datesettled" => $date,
-                        "acs_cashier" => $request['acy_cashier'],
-                        "acs_updatedby" => $request['acy_cashier'],
-                        "acs_balance" => $request['acy_balance'],
-                        "acs_dateupdated" => $date,
-                        // "acs_status" => $request['acy_balance'] == 0? 2:1,
-                    ]);   
+                   if($request['acy_balance'] <= 0){ // means kapag nabayaran na regardless kung nag dropped o hindi, magiging completed
+                        $settlement = DB::table('def_accounts_settlement')
+                        ->where('acs_id','=', $request['acy_accid'])
+                        ->update([
+                            "acs_mode" => $request['acy_mode'],
+                            "acs_receipt" => $request['acy_receipt'],
+                            // "acs_amount" => $request['acy_payment'],
+                            "acs_datesettled" => $date,
+                            "acs_cashier" => $request['acy_cashier'],
+                            "acs_updatedby" => $request['acy_cashier'],
+                            "acs_balance" => $check->acs_balance - $request['acy_payment'],
+                            "acs_dateupdated" => $date,
+                            "acs_status" =>  2,
+                        ]);       
+                   }else{
+                        $settlement = DB::table('def_accounts_settlement')
+                        ->where('acs_id','=', $request['acy_accid'])
+                        ->update([
+                            "acs_mode" => $request['acy_mode'],
+                            "acs_receipt" => $request['acy_receipt'],
+                            "acs_datesettled" => $date,
+                            "acs_cashier" => $request['acy_cashier'],
+                            "acs_updatedby" => $request['acy_cashier'],
+                            "acs_balance" => $check->acs_balance - $request['acy_payment'],
+                            "acs_dateupdated" => $date,
+                        ]);   
+                   }
+                    
+                    //set advance deposit status to used if ginamit man
+                    foreach ($request->adv_dep as $adv) {
+                        $advancedepositstatus =  DB::table('def_accounts_advance_deposit')
+                            ->where('depadv_id', $adv['depadv_id'])
+                            ->update([
+                                'depadv_acsid'       => $request['enr_id'],
+                                'depadv_enrid'       => $request['acs_id'],
+                                'depadv_dateupdated' => $date,
+                                'depadv_updatedby'   => $adv['user'], // or auth()->id()
+                                'depadv_status'      => 2, // Used
+                            ]);
+                    }
+
+                    if($request['acy_overpayment'] != 0){ // if lumampas sa balance yung payment magiging advance / deposit
+                        $advancedepositnew = DB::table('def_accounts_advance_deposit')
+                        ->where('acr_id', '=', $request->input('acr_id'))
+                        ->insert([
+                            'depadv_amount' => $request['acy_overpayment'],
+                            'depadv_personid' => $request['per_id'],
+                            'depadv_enrid' => $request['enr_id'],
+                            'depadv_acsid' => $request['acs_id'],
+                            'depadv_addedby' => $request['acy_cashier'],
+                            'depadv_dateadded' => $date,
+                        ]); 
+                    }
 
                     // need maging status 2 nung student_accounts para ma complete yung transaction
                     if($request['acy_balance'] == 0){
@@ -403,6 +443,7 @@ class TransactionsController extends Controller
 
         return $data = [
             'status' => $status,
+            'check' => $check,
         ];
     }
 
@@ -418,6 +459,7 @@ class TransactionsController extends Controller
 
             )
             ->where('py.acy_billtype', '=',  $billtype)
+            ->where('py.acy_voidedby', '=',  null)
             ->get();
 
 
@@ -433,6 +475,7 @@ class TransactionsController extends Controller
 
             )
             ->where('py.acy_accid', '=',  $id)
+            ->where('py.acy_voidedby', '=',  null)
             ->where('py.acy_billtype', '=',  $billtype)
             ->get();
 
@@ -760,7 +803,64 @@ class TransactionsController extends Controller
         }
     }
 
+    public function voidPaymentDetails(Request $request){
+        date_default_timezone_set('Asia/Manila');
+        $date = date('Y-m-d H:i:s');
 
+        
+        $check = DB::table('def_accounts_payment')
+        ->where('acy_id','=', $request['acy_id'])
+        ->first();
+
+        $balance = DB::table('def_accounts_settlement')
+        ->where('acs_id','=', $request['acy_accid'])
+        ->first();
+
+        if($check->acy_status != $request['acy_status']){
+            return [
+                'data' => $request->all(),
+                'status' => 400 // cannot void if already voided
+            ];
+        }else{
+            try {
+                DB::beginTransaction();
+
+                $query1 = DB::table('def_accounts_payment')
+                ->where('acy_id', '=', $request->input('acy_id'))
+                ->update([
+                    'acy_status' => 0,
+                    'acy_voidedby' => $request->input('acy_cashier'),
+                    'acy_datevoid' => $date,
+                ]); 
+
+                $query2 = DB::table('def_accounts_settlement')
+                ->where('acs_id', '=', $request->input('acy_accid'))
+                ->update([
+                    'acs_balance' => $balance->acs_balance + $request->input('acy_payment'),
+                    'acs_cashier' => $request->input('acy_cashier'),
+                    'acs_dateupdated' => $date,
+                ]); 
+                
+                DB::commit();
+
+                return [
+                    'data' => $request->all(),
+                    'check' => $check,
+                    'balance' => $balance,
+                    'status' => 200
+                ];
+
+            } catch (\Throwable $e) {
+                DB::rollBack();
+                // throw $e; // or return an error response
+                return [
+                    'data' => $check,
+                    'status' => 500,
+                    'msg' => $e
+                ];
+            }
+        }      
+    }
     
 }
 

@@ -1855,7 +1855,7 @@ class RegistrarController extends Controller
 
         } else {
 
-            $msg = "Enrollment updated. Student account already exists.";
+            $msg = "Student account already exists.";
             $status = 409;
         }
 

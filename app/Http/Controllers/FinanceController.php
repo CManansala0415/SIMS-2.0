@@ -1487,4 +1487,79 @@ class FinanceController extends Controller
             }
         }
     }
+    public function getAdvanceDeposit(Request $params)
+    {
+        $settlement = DB::table('def_accounts_advance_deposit as acs')
+                ->leftJoin('def_employee as emp1', 'acs.depadv_addedby','=','emp1.emp_accid') 
+                ->leftJoin('def_employee as emp2', 'acs.depadv_updatedby','=','emp2.emp_accid') 
+                     ->select(
+                            'acs.*',
+                            \DB::raw("CONCAT_WS(' ', emp1.emp_firstname,  emp1.emp_lastname) AS addedby_name"),
+                            \DB::raw("CONCAT_WS(' ', emp2.emp_firstname,  emp2.emp_lastname) AS updatedby_name")
+                        )
+                ->get();
+        return $settlement;
+    }
+
+    public function editAdvanceDeposit(Request $request){
+        date_default_timezone_set('Asia/Manila');
+        $date = date('Y-m-d H:i:s');
+        
+        // $check = DB::table('def_accounts_request')
+        // ->where('acr_id','=', $request['acr_id'])
+        // ->first();
+
+        // if($check->acr_rendered != $request['acr_rendered']){
+        //     return [
+        //         'data' => $request->all(),
+        //         'status' => 400 // cannot render if already rendered
+        //     ];
+        // }else{
+            try {
+                DB::beginTransaction();
+
+                if($request->input('depadv_mode') == 2){
+                    $query = DB::table('def_accounts_advance_deposit')
+                    ->where('depadv_id', '=', $request->input('depadv_id'))
+                    ->update([
+                        'depadv_amount' => $request->input('depadv_amount'),
+                        'depadv_updatedby' => $request->input('depadv_user'),
+                        'depadv_dateupdated' => $date,
+                    ]);     
+                }elseif ($request->input('depadv_mode') == 3){
+                    $query = DB::table('def_accounts_advance_deposit')
+                    ->where('depadv_id', '=', $request->input('depadv_id'))
+                    ->delete(); 
+                }else{
+                    $query = DB::table('def_accounts_advance_deposit')
+                    ->where('acr_id', '=', $request->input('acr_id'))
+                    ->insert([
+                        'depadv_amount' => $request->input('depadv_amount'),
+                        'depadv_personid' => $request->input('depadv_personid'),
+                        'depadv_enrid' => null,
+                        'depadv_acsid' => null,
+                        'depadv_addedby' => $request->input('depadv_user'),
+                        'depadv_dateadded' => $date,
+                    ]); 
+                }
+                
+                DB::commit();
+
+                return [
+                    'data' => $request->all(),
+                    'status' => 200
+                ];
+
+            } catch (\Throwable $e) {
+                DB::rollBack();
+                // throw $e; // or return an error response
+                return [
+                    'data' => 'No Data',
+                    'status' => 500,
+                    'msg' => $e
+                ];
+            }
+        // }
+       
+    }
 }
