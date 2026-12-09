@@ -272,9 +272,31 @@ const paginate = (mode) => {
                     studentCount.value = results.count
 
                     let x = student.value.map((e) => {
+
                         let y = accounts.value.findIndex((f) => {
-                            return f.acs_enrid === e.enr_id
+                            return f.acs_enrid === e.enr_id && f.acs_status == 1
                         })
+
+
+                        // get first latest account
+                        let acsid = accounts.value
+                            .filter(f => f.acs_enrid === e.enr_id && f.acs_status == 1)
+                            .map(f => ({
+                                acs_id: f.acs_id,
+                                acs_status: f.acs_status
+
+                            }))
+
+                        //filter payments by latest account id
+                        let filterpayments = paymentDetails.value.filter((f) => {
+                            return f.acy_accid === acsid[0].acs_id
+                        })
+
+                        // if may laman si filterpayments means nakapag bayad nasya ng dp
+                        let paid = false
+                        if (Object.keys(filterpayments).length) {
+                            paid = true
+                        }
 
                         // stud.per_profile ? 'http://sims.clcst.edu.local:8000/storage/profiles/' + stud.per_profile : '/img/man.png'
 
@@ -289,12 +311,13 @@ const paginate = (mode) => {
                             }
                         }
 
-
                         return {
                             ...e,
                             profile_picture: z,
+                            is_paid: paid,
                             ...accounts.value[y],
                         }
+
                     })
 
                     student.value = x
@@ -315,9 +338,31 @@ const paginate = (mode) => {
                     studentCount.value = results.count
 
                     let x = student.value.map((e) => {
+
                         let y = accounts.value.findIndex((f) => {
-                            return f.acs_enrid === e.enr_id
+                            return f.acs_enrid === e.enr_id && f.acs_status == 1
                         })
+
+
+                        // get first latest account
+                        let acsid = accounts.value
+                            .filter(f => f.acs_enrid === e.enr_id && f.acs_status == 1)
+                            .map(f => ({
+                                acs_id: f.acs_id,
+                                acs_status: f.acs_status
+
+                            }))
+
+                        //filter payments by latest account id
+                        let filterpayments = paymentDetails.value.filter((f) => {
+                            return f.acy_accid === acsid[0].acs_id
+                        })
+
+                        // if may laman si filterpayments means nakapag bayad nasya ng dp
+                        let paid = false
+                        if (Object.keys(filterpayments).length) {
+                            paid = true
+                        }
 
                         // stud.per_profile ? 'http://sims.clcst.edu.local:8000/storage/profiles/' + stud.per_profile : '/img/man.png'
 
@@ -332,12 +377,13 @@ const paginate = (mode) => {
                             }
                         }
 
-
                         return {
                             ...e,
                             profile_picture: z,
+                            is_paid: paid,
                             ...accounts.value[y],
                         }
+
                     })
 
                     student.value = x
@@ -357,9 +403,31 @@ const paginate = (mode) => {
                     studentCount.value = results.count
 
                     let x = student.value.map((e) => {
+
                         let y = accounts.value.findIndex((f) => {
-                            return f.acs_enrid === e.enr_id
+                            return f.acs_enrid === e.enr_id && f.acs_status == 1
                         })
+
+
+                        // get first latest account
+                        let acsid = accounts.value
+                            .filter(f => f.acs_enrid === e.enr_id && f.acs_status == 1)
+                            .map(f => ({
+                                acs_id: f.acs_id,
+                                acs_status: f.acs_status
+
+                            }))
+
+                        //filter payments by latest account id
+                        let filterpayments = paymentDetails.value.filter((f) => {
+                            return f.acy_accid === acsid[0].acs_id
+                        })
+
+                        // if may laman si filterpayments means nakapag bayad nasya ng dp
+                        let paid = false
+                        if (Object.keys(filterpayments).length) {
+                            paid = true
+                        }
 
                         // stud.per_profile ? 'http://sims.clcst.edu.local:8000/storage/profiles/' + stud.per_profile : '/img/man.png'
 
@@ -374,12 +442,13 @@ const paginate = (mode) => {
                             }
                         }
 
-
                         return {
                             ...e,
                             profile_picture: z,
+                            is_paid: paid,
                             ...accounts.value[y],
                         }
+
                     })
 
                     student.value = x
