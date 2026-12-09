@@ -66,7 +66,7 @@ const booter = async () => {
     // getAllPayments(transactionType.value, '2025-10-05', '2025-11-05', userID.value, 1).then((results) => {
     getAllPayments(transactionType.value, dateFrom.value, dateToday.value, userID.value, 1).then((results) => {
         payment.value = results.data
-
+        console.log(payment.value)
         //sum all payment based sa date
         payment.value.forEach((pay) => {
             totalDailyPayment.value += parseFloat(pay.acy_payment)
@@ -194,7 +194,7 @@ onMounted(async () => {
 
 
                         countersData.value = cashierTotals
-                        console.log(countersData.value)
+                        // console.log(countersData.value)
 
                         // get lahat ng total collections amount ng counters
                         // totalCountersAmount.value = countersData.value.reduce((sum, item) => sum + item.amount, 0);
@@ -944,8 +944,7 @@ const validateData = (type, value) => {
                                             </td>
                                             <td class="align-middle p-2">
                                                 <span v-if="pay.acy_billtype == 1">
-                                                    {{ pay.per_firstname }} {{ pay.per_middlename ? pay.per_middlename : ' ' }} {{
-                                                    pay.per_lastname }} {{ pay.per_suffixname ? pay.per_suffixname : ' ' }}
+                                                    {{ pay.fullname }}
                                                 </span>
                                                 <span v-if="pay.acy_billtype == 2">
                                                     {{ pay.acr_personname }}

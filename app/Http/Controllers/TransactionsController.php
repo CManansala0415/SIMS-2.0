@@ -499,17 +499,17 @@ class TransactionsController extends Controller
             switch ($billtype) {
                 case 1:
                     $payment = DB::table('def_accounts_payment as ac')->orderBy('ac.acy_accid','DESC')
-                    ->leftJoin('def_accounts_settlement as at', function($join)
+                    ->leftJoin('def_accounts_settlement as att', function($join)
                                     {
-                                        $join->on('ac.acy_accid', '=', 'at.acs_id');
-                                        $join->on('ac.acy_billtype', '=', 'at.acs_billtype');
+                                        $join->on('ac.acy_accid', '=', 'att.acs_id');
+                                        $join->on('ac.acy_billtype', '=', 'att.acs_billtype');
                                     })
                     ->leftJoin('def_employee as emp', 'ac.acy_cashier', '=', 'emp.emp_accid')
-                    ->leftJoin('def_person as prn', 'at.acs_personid', '=', 'prn.per_id')
+                    ->leftJoin('def_person as prn', 'att.acs_personid', '=', 'prn.per_id')
 
                     ->select(  
                         'ac.*',
-                        'at.*',
+                        'att.*',
                         'emp.*',
                         'prn.*',
                     )
@@ -555,9 +555,9 @@ class TransactionsController extends Controller
                             $join->on('ac.acy_accid', '=', 'ar.acr_id');
                             $join->on('ac.acy_billtype', '=', 'ar.acr_billtype');
                         })
-                        ->leftJoin('def_accounts_settlement as at', function($join) {
-                            $join->on('ac.acy_accid', '=', 'at.acs_id');
-                            $join->on('ac.acy_billtype', '=', 'at.acs_billtype');
+                        ->leftJoin('def_accounts_settlement as att', function($join) {
+                            $join->on('ac.acy_accid', '=', 'att.acs_id');
+                            $join->on('ac.acy_billtype', '=', 'att.acs_billtype');
                         })
 
                         // payments
@@ -565,9 +565,11 @@ class TransactionsController extends Controller
                         ->leftJoin('def_accounts_fee as acf', 'ar.acr_reqitem', '=', 'acf.acf_id')  
 
                         // academic details
-                        ->leftJoin('def_person as prnsettle', 'at.acs_personid', '=', 'prnsettle.per_id')
-                        ->leftJoin('def_person as prnrequest', 'ar.acr_personid', '=', 'prnrequest.per_id')
-                        ->leftJoin('def_enrollment as enr', 'at.acs_enrid', '=', 'enr.enr_id')   
+                        ->leftJoin('def_person as prnsettle', 'ac.acy_accid', '=', 'prnsettle.per_id')
+                        ->leftJoin('def_person as prnrequest', 'ac.acy_accid', '=', 'prnrequest.per_id')
+                        // ->leftJoin('def_person as prnsettle', 'att.acs_personid', '=', 'prnsettle.per_id')
+                        // ->leftJoin('def_person as prnrequest', 'ar.acr_personid', '=', 'prnrequest.per_id')
+                        ->leftJoin('def_enrollment as enr', 'att.acs_enrid', '=', 'enr.enr_id')   
                         ->leftJoin('def_program as course', 'enr.enr_course', '=', 'course.prog_id')
                         ->leftJoin('sett_degree_types as program', 'enr.enr_program', '=', 'program.dtype_id')
                         ->leftJoin('def_gradelvl as gradelvl', 'enr.enr_gradelvl', '=', 'gradelvl.grad_id')
@@ -576,23 +578,24 @@ class TransactionsController extends Controller
                         ->select(   
                             'ac.*',
                             'ar.*',
-                            'at.*',
+                            'att.*',
                             'emp.*',
-                            'prnsettle.*',
+                            // 'prnsettle.*',
                             'acf.*',
+                            \DB::raw("CONCAT_WS(' ', prnsettle.per_firstname, prnsettle.per_middlename, prnsettle.per_lastname, prnsettle.per_suffixname) AS fullname"),
                             // Course / Arc course
                             DB::raw("(COALESCE(course.prog_code, 
                                     (SELECT arc.arc_course 
                                     FROM server_archive_persons as arc
                                     WHERE arc.arc_personid = prnrequest.per_id
                                     ORDER BY arc.arc_id DESC
-                                    LIMIT 1), 'N/A')) as prog_code"),
+                                    LIMIT 1), 'N/A')) as req_prog_code"),
                             DB::raw("(COALESCE(course.prog_id, 
                                     (SELECT arc.arc_courseid 
                                     FROM server_archive_persons as arc
                                     WHERE arc.arc_personid = prnrequest.per_id
                                     ORDER BY arc.arc_id DESC
-                                    LIMIT 1), 'N/A')) as course_id"),
+                                    LIMIT 1), 'N/A')) as req_course_id"),
                             // Grade level: use joined gradelvl or first fallback from subquery
                             DB::raw("(COALESCE(gradelvl.grad_name, 
                                     (SELECT sc.grad_name 
@@ -600,14 +603,14 @@ class TransactionsController extends Controller
                                     LEFT JOIN def_gradelvl sc ON arc.arc_gradelvl = sc.grad_id
                                     WHERE arc.arc_personid = prnrequest.per_id
                                     ORDER BY arc.arc_id DESC
-                                    LIMIT 1), 'N/A')) as gradelvl_desc"),
+                                    LIMIT 1), 'N/A')) as req_gradelvl_desc"),
                             DB::raw("(COALESCE(gradelvl.grad_id, 
                                     (SELECT sc.grad_id 
                                     FROM server_archive_persons as arc
                                     LEFT JOIN def_gradelvl sc ON arc.arc_gradelvl = sc.grad_id
                                     WHERE arc.arc_personid = prnrequest.per_id
                                     ORDER BY arc.arc_id DESC
-                                    LIMIT 1), 'N/A')) as gradelvl_id"),
+                                    LIMIT 1), 'N/A')) as req_gradelvl_id"),
                             // Section: use joined section or first fallback from subquery
                             DB::raw("(COALESCE(section.sec_name, 
                                     (SELECT sc.sec_name 
@@ -615,14 +618,14 @@ class TransactionsController extends Controller
                                     LEFT JOIN def_section sc ON arc.arc_section = sc.sec_id
                                     WHERE arc.arc_personid = prnrequest.per_id
                                     ORDER BY arc.arc_id ASC
-                                    LIMIT 1), 'N/A')) as sec_desc"),
+                                    LIMIT 1), 'N/A')) as req_sec_desc"),
                             DB::raw("(COALESCE(section.sec_id, 
                                     (SELECT sc.sec_id 
                                     FROM server_archive_persons as arc
                                     LEFT JOIN def_section sc ON arc.arc_section = sc.sec_id
                                     WHERE arc.arc_personid = prnrequest.per_id
                                     ORDER BY arc.arc_id ASC
-                                    LIMIT 1), 'N/A')) as sec_id"),
+                                    LIMIT 1), 'N/A')) as req_sec_id"),
                             // program type
                             DB::raw("(COALESCE(program.dtype_desc, 
                                     (SELECT dt.dtype_desc 
@@ -630,14 +633,73 @@ class TransactionsController extends Controller
                                     LEFT JOIN sett_degree_types dt ON arc.arc_program = dt.dtype_id
                                     WHERE arc.arc_personid = prnrequest.per_id
                                     ORDER BY arc.arc_id ASC
-                                    LIMIT 1), 'N/A')) as prog_desc"),
+                                    LIMIT 1), 'N/A')) as req_prog_desc"),
                             DB::raw("(COALESCE(program.dtype_id, 
                                     (SELECT dt.dtype_id 
                                     FROM server_archive_persons as arc
                                     LEFT JOIN sett_degree_types dt ON arc.arc_program = dt.dtype_id
                                     WHERE arc.arc_personid = prnrequest.per_id
                                     ORDER BY arc.arc_id ASC
-                                    LIMIT 1), 'N/A')) as prog_id")
+                                    LIMIT 1), 'N/A')) as req_prog_id"),
+                            
+                            DB::raw("(COALESCE(course.prog_code, 
+                                    (SELECT arc.arc_course 
+                                    FROM server_archive_persons as arc
+                                    WHERE arc.arc_personid = prnsettle.per_id
+                                    ORDER BY arc.arc_id DESC
+                                    LIMIT 1), 'N/A')) as tui_prog_code"),
+                            DB::raw("(COALESCE(course.prog_id, 
+                                    (SELECT arc.arc_courseid 
+                                    FROM server_archive_persons as arc
+                                    WHERE arc.arc_personid = prnsettle.per_id
+                                    ORDER BY arc.arc_id DESC
+                                    LIMIT 1), 'N/A')) as tui_course_id"),
+                            // Grade level: use joined gradelvl or first fallback from subquery
+                            DB::raw("(COALESCE(gradelvl.grad_name, 
+                                    (SELECT sc.grad_name 
+                                    FROM server_archive_persons as arc
+                                    LEFT JOIN def_gradelvl sc ON arc.arc_gradelvl = sc.grad_id
+                                    WHERE arc.arc_personid = prnsettle.per_id
+                                    ORDER BY arc.arc_id DESC
+                                    LIMIT 1), 'N/A')) as tui_gradelvl_desc"),
+                            DB::raw("(COALESCE(gradelvl.grad_id, 
+                                    (SELECT sc.grad_id 
+                                    FROM server_archive_persons as arc
+                                    LEFT JOIN def_gradelvl sc ON arc.arc_gradelvl = sc.grad_id
+                                    WHERE arc.arc_personid = prnsettle.per_id
+                                    ORDER BY arc.arc_id DESC
+                                    LIMIT 1), 'N/A')) as tui_gradelvl_id"),
+                            // Section: use joined section or first fallback from subquery
+                            DB::raw("(COALESCE(section.sec_name, 
+                                    (SELECT sc.sec_name 
+                                    FROM server_archive_persons as arc
+                                    LEFT JOIN def_section sc ON arc.arc_section = sc.sec_id
+                                    WHERE arc.arc_personid = prnsettle.per_id
+                                    ORDER BY arc.arc_id ASC
+                                    LIMIT 1), 'N/A')) as tui_sec_desc"),
+                            DB::raw("(COALESCE(section.sec_id, 
+                                    (SELECT sc.sec_id 
+                                    FROM server_archive_persons as arc
+                                    LEFT JOIN def_section sc ON arc.arc_section = sc.sec_id
+                                    WHERE arc.arc_personid = prnsettle.per_id
+                                    ORDER BY arc.arc_id ASC
+                                    LIMIT 1), 'N/A')) as tui_sec_id"),
+                            // program type
+                            DB::raw("(COALESCE(program.dtype_desc, 
+                                    (SELECT dt.dtype_desc 
+                                    FROM server_archive_persons as arc
+                                    LEFT JOIN sett_degree_types dt ON arc.arc_program = dt.dtype_id
+                                    WHERE arc.arc_personid = prnsettle.per_id
+                                    ORDER BY arc.arc_id ASC
+                                    LIMIT 1), 'N/A')) as tui_prog_desc"),
+                            DB::raw("(COALESCE(program.dtype_id, 
+                                    (SELECT dt.dtype_id 
+                                    FROM server_archive_persons as arc
+                                    LEFT JOIN sett_degree_types dt ON arc.arc_program = dt.dtype_id
+                                    WHERE arc.arc_personid = prnsettle.per_id
+                                    ORDER BY arc.arc_id ASC
+                                    LIMIT 1), 'N/A')) as tui_prog_id")
+                            
                         )
                         ->distinct()
                         ->where('ac.acy_status', 1)
@@ -653,17 +715,17 @@ class TransactionsController extends Controller
             switch ($billtype) {
                 case 1:
                     $payment = DB::table('def_accounts_payment as ac')->orderBy('ac.acy_accid','DESC')
-                    ->leftJoin('def_accounts_settlement as at', function($join)
+                    ->leftJoin('def_accounts_settlement as att', function($join)
                                     {
-                                        $join->on('ac.acy_accid', '=', 'at.acs_id');
-                                        $join->on('ac.acy_billtype', '=', 'at.acs_billtype');
+                                        $join->on('ac.acy_accid', '=', 'att.acs_id');
+                                        $join->on('ac.acy_billtype', '=', 'att.acs_billtype');
                                     })
                     ->leftJoin('def_employee as emp', 'ac.acy_cashier', '=', 'emp.emp_accid')
-                    ->leftJoin('def_person as prn', 'at.acs_personid', '=', 'prn.per_id')
+                    ->leftJoin('def_person as prn', 'att.acs_personid', '=', 'prn.per_id')
 
                     ->select(  
                         'ac.*',
-                        'at.*',
+                        'att.*',
                         'emp.*',
                         'prn.*',
                     )
@@ -709,18 +771,18 @@ class TransactionsController extends Controller
                                             $join->on('ac.acy_accid', '=', 'ar.acr_id');
                                             $join->on('ac.acy_billtype', '=', 'ar.acr_billtype');
                                         })
-                        ->leftJoin('def_accounts_settlement as at', function($join)
+                        ->leftJoin('def_accounts_settlement as att', function($join)
                                         {
-                                            $join->on('ac.acy_accid', '=', 'at.acs_id');
-                                            $join->on('ac.acy_billtype', '=', 'at.acs_billtype');
+                                            $join->on('ac.acy_accid', '=', 'att.acs_id');
+                                            $join->on('ac.acy_billtype', '=', 'att.acs_billtype');
                                         })
                         ->leftJoin('def_employee as emp', 'ac.acy_cashier', '=', 'emp.emp_accid')
-                        ->leftJoin('def_person as prn', 'at.acs_personid', '=', 'prn.per_id')
+                        ->leftJoin('def_person as prn', 'att.acs_personid', '=', 'prn.per_id')
                         ->leftJoin('def_accounts_fee as acf', 'ar.acr_reqitem', '=', 'acf.acf_id')                
                         ->select(   
                             'ac.*',
                             'ar.*',
-                            'at.*',
+                            'att.*',
                             'emp.*',
                             'prn.*',
                             'acf.*',
