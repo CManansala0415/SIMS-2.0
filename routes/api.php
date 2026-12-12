@@ -34,6 +34,7 @@ Route::middleware(['auth:sanctum'])->get('/get-region', [DefaultsController::cla
 Route::middleware(['auth:sanctum'])->get('/get-province', [DefaultsController::class,'getProvince']);
 Route::middleware(['auth:sanctum'])->get('/get-city', [DefaultsController::class,'getCity']);
 Route::middleware(['auth:sanctum'])->get('/get-barangay/{city}', [DefaultsController::class,'getBarangay']);
+Route::middleware(['auth:sanctum'])->get('/get-barangay', [DefaultsController::class,'getAllBarangay']);
 Route::middleware(['auth:sanctum'])->get('/get-demograph', [DefaultsController::class,'getDemograph']);
 Route::middleware(['auth:sanctum'])->get('/get-academic-defaults', [DefaultsController::class,'getAcademicDefaults']);
 Route::middleware(['auth:sanctum'])->get('/get-tagged-subject', [DefaultsController::class,'getTaggedSubject']);

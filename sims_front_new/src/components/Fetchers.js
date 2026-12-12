@@ -154,17 +154,31 @@ const getRegion = async () => {
 let demograph = {}
 const getDemograph = async () => {
 
+    // try {
+    //     await axios({
+    //         method: "GET",
+    //         url: 'api/get-demograph/',
+    //     }).then(async (results) => {
+    //         // console.log(results.data)
+    //         demograph = results.data
+    //     })
+    //     return demograph
+    // } catch (err) {
+    //     return err
+    // }
+
     try {
-        await axios({
-            method: "GET",
-            url: 'api/get-demograph/',
-        }).then(async (results) => {
-            // console.log(results.data)
-            demograph = results.data
-        })
-        return demograph
+        const resultsdemo = await axios.get('api/get-demograph/');
+        const resultsbarangay = await axios.get('api/get-barangay/');
+
+        let demograph = resultsdemo.data;
+
+        // Push the barangay array into the object
+        demograph.barangay = resultsbarangay.data;
+
+        return demograph;
     } catch (err) {
-        return err
+        return err;
     }
 }
 

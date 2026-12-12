@@ -167,6 +167,12 @@ class DefaultsController extends Controller
         ->get();
         return $barangay; 
     }
+    public function getAllBarangay()
+    {
+        $barangay = DB::table('sett_ph_barangay')->orderBy('brgyDesc')
+        ->get();
+        return $barangay; 
+    }
 
     public function getDemograph()
     {
@@ -178,8 +184,8 @@ class DefaultsController extends Controller
         ->get();
         $city = DB::table('sett_ph_city')->orderBy('citymunDesc')
         ->get();
-        $barangay = DB::table('sett_ph_barangay')->orderBy('brgyDesc')
-        ->get();
+        // $barangay = DB::table('sett_ph_barangay')->orderBy('brgyDesc')
+        // ->get();
         $gender = DB::table('sett_gender')->orderBy('gen_id')
         ->where('gen_status', '=' , 1)
         ->get();
@@ -195,7 +201,7 @@ class DefaultsController extends Controller
             'region' => $region,
             'province' => $province,
             'city' => $city,
-            'barangay' => $barangay,
+            // 'barangay' => $barangay,
             'gender' => $gender,
             'nationality' => $nationality,
             'civilstatus' => $civilstatus,
