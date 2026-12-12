@@ -716,8 +716,8 @@ class FinanceController extends Controller
                 $enrid ?: 0
             );
 
-            $scholarship = $this->getScholarshipDetails($personid);
-            $othercharges = $this->getOtherChargesDetails($personid);
+            $scholarship = $this->getScholarshipDetails($personid,$enrid);
+            $othercharges = $this->getOtherChargesDetails($personid,$enrid);
             $defaultrate = DB::table('def_subject_rate')
                             ->where('subjrate_status', 1)
                             ->where('subjrate_course', $course)

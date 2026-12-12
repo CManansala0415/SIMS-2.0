@@ -720,6 +720,7 @@ class RegistrarController extends Controller
 
                 $demograph = new DefaultsController();
                 $demographData = $demograph->getDemograph();
+                $barangayData = $demograph->getAllBarangay();
                 // $def_person = DB::table('def_person')->get();
 
                 $def_person = DB::table('def_enrollment')
@@ -740,7 +741,8 @@ class RegistrarController extends Controller
                 $regions   = collect($demographData['region'])->keyBy('regCode'); 
                 $provinces = collect($demographData['province'])->keyBy('provCode'); // Key by its own unique code
                 $cities    = collect($demographData['city'])->keyBy('citymunCode');   // Key by its own unique code
-                $barangays = collect($demographData['barangay'])->keyBy('brgyCode');    // Key by its own unique code
+                $barangays = $barangayData;    // Key by its own unique code
+                // $barangays = collect($demographData['barangay'])->keyBy('brgyCode');    // Key by its own unique code
 
                 // 2. Map the person data (Added $regions to the use statement)
                 $student = collect($def_person)->map(function ($person) use ($countries, $regions, $provinces, $cities, $barangays) {
@@ -813,6 +815,7 @@ class RegistrarController extends Controller
 
                 $demograph = new DefaultsController();
                 $demographData = $demograph->getDemograph();
+                $barangayData = $demograph->getAllBarangay();
                 // $def_person = DB::table('def_person')->get();
 
                 $def_person = DB::table('def_enrollment')
@@ -835,7 +838,8 @@ class RegistrarController extends Controller
                 $regions   = collect($demographData['region'])->keyBy('regCode'); 
                 $provinces = collect($demographData['province'])->keyBy('provCode'); // Key by its own unique code
                 $cities    = collect($demographData['city'])->keyBy('citymunCode');   // Key by its own unique code
-                $barangays = collect($demographData['barangay'])->keyBy('brgyCode');    // Key by its own unique code
+                $barangays = $barangayData;    // Key by its own unique code
+                // $barangays = collect($demographData['barangay'])->keyBy('brgyCode');    // Key by its own unique code
 
                 // 2. Map the person data (Added $regions to the use statement)
                 $student = collect($def_person)->map(function ($person) use ($countries, $regions, $provinces, $cities, $barangays) {
@@ -938,6 +942,7 @@ class RegistrarController extends Controller
                         
             $demograph = new DefaultsController();
             $demographData = $demograph->getDemograph();
+            $barangayData = $demograph->getAllBarangay();
             // $def_person = DB::table('def_person')->get();
             $def_person = $student = DB::table('def_enrollment')
                         ->leftJoin('def_person', 'def_enrollment.enr_personid', '=', 'def_person.per_id')
@@ -961,7 +966,8 @@ class RegistrarController extends Controller
             $regions   = collect($demographData['region'])->keyBy('regCode'); 
             $provinces = collect($demographData['province'])->keyBy('provCode'); // Key by its own unique code
             $cities    = collect($demographData['city'])->keyBy('citymunCode');   // Key by its own unique code
-            $barangays = collect($demographData['barangay'])->keyBy('brgyCode');    // Key by its own unique code
+            $barangays = $barangayData;     // Key by its own unique code
+            // $barangays = collect($demographData['barangay'])->keyBy('brgyCode');    // Key by its own unique code
 
             // 2. Map the person data (Added $regions to the use statement)
             $student = collect($def_person)->map(function ($person) use ($countries, $regions, $provinces, $cities, $barangays) {

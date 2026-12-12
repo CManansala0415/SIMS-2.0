@@ -209,6 +209,14 @@ onMounted(async () => {
                                         enrolleeData.value[0].enr_id,
                                         enrolleeData.value[0].enr_personid
                                     ).then((results) => {
+                                        // console.log(enrolleeData.value[0].enr_quarter)
+                                        // console.log(enrolleeData.value[0].enr_curriculum)
+                                        // console.log(enrolleeData.value[0].enr_program)
+                                        // console.log(enrolleeData.value[0].enr_course)
+                                        // console.log(enrolleeData.value[0].enr_gradelvl)
+                                        // console.log(enrolleeData.value[0].enr_section)
+                                        // console.log(enrolleeData.value[0].enr_id)
+                                        // console.log(enrolleeData.value[0].enr_personid)
                                         chargeBreakdown.value = results
                                         // console.log(chargeBreakdown.value)
                                         // console.log(milestone.value)
