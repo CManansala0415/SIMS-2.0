@@ -397,11 +397,11 @@ const paginate = (mode) => {
                 student.value = []
                 offset.value = 0
                 studentCount.value = 0
-                
                 getStudentFiltering(limit.value, offset.value, searchFname.value, searchMname.value, searchLname.value, paramsProgram.value, paramsGradelvl.value, paramsCourse.value, 0).then((results) => {
                     student.value = results.data
                     studentCount.value = results.count
-
+                    console.log(results.data)
+                    
                     let x = student.value.map((e) => {
 
                         let y = accounts.value.findIndex((f) => {
@@ -409,13 +409,21 @@ const paginate = (mode) => {
                         })
 
 
-                        // get first latest account
+                        // get first latest account  //old na pang kuha sa accounts using status
+                        // let acsid = accounts.value
+                        //     .filter(f => f.acs_enrid === e.enr_id && f.acs_status == 1)
+                        //     .map(f => ({
+                        //         acs_id: f.acs_id,
+                        //         acs_status: f.acs_status
+                        //     }))
+                        
                         let acsid = accounts.value
-                            .filter(f => f.acs_enrid === e.enr_id && f.acs_status == 1)
+                            .filter(f => f.acs_enrid === e.enr_id)
+                            .sort((a, b) => new Date(b.acs_dateadded) - new Date(a.acs_dateadded))
+                            .slice(0, 1)
                             .map(f => ({
                                 acs_id: f.acs_id,
                                 acs_status: f.acs_status
-
                             }))
 
                         //filter payments by latest account id
@@ -450,7 +458,6 @@ const paginate = (mode) => {
                         }
 
                     })
-
                     student.value = x
                     preLoading.value = false
                 }).catch((err) => {
