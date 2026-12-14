@@ -424,7 +424,7 @@ const paginate = (mode) => {
                             .map(f => ({
                                 acs_id: f.acs_id,
                                 acs_status: f.acs_status
-                            }))
+                        }))
 
                         //filter payments by latest account id
                         let filterpayments = paymentDetails.value.filter((f) => {

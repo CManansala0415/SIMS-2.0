@@ -383,34 +383,46 @@ const saveData = async () => {
              
             if(Object.keys(res.template).length > 0){ 
                 addMilestone(addedSubject.value).then((results) => { 
-                    console.log(addedSubject.value)
-                    updateEnrollment(x).then((results) => {
-                        // alert('Tagging Successful')
-                        // //router.replace({ name: 'Academics', params: { id: 2}});
-                        // location.reload()
-                        // saving.value = false
-                        // console.log(results)
-                        if(results.status == 200){
-                            Swal.fire({
-                                title: "Tagging Successful",
-                                text: "Changes applied, refreshing the page",
-                                icon: "success"
-                            }).then(()=>{
-                                Swal.close()
-                                location.reload()
-                            });
-                        }else{
-                            Swal.fire({
-                                title: "Cannot Alter Records",
-                                text: "Unable to save changes, due to the account is already forwarded to accounting. Please contact the system administrator for assistance.",
-                                icon: "error"
-                            }).then(()=>{
-                                Swal.close()
-                                saving.value = false
-                            });
-                        }
-                        
-                    })
+                    // console.log(addedSubject.value)
+                    if(results.status != 200){
+                        Swal.fire({
+                            title: "Cannot Alter Records",
+                            text: "Unable to save changes, error occured during saving. Please contact the system administrator for assistance.",
+                            icon: "error"
+                        }).then(()=>{
+                            Swal.close()
+                            location.reload()
+                        });
+
+                    }else{
+                        updateEnrollment(x).then((results) => {
+                            // alert('Tagging Successful')
+                            // //router.replace({ name: 'Academics', params: { id: 2}});
+                            // location.reload()
+                            // saving.value = false
+                            // console.log(results)
+                            if(results.status == 200){
+                                Swal.fire({
+                                    title: "Tagging Successful",
+                                    text: "Changes applied, refreshing the page",
+                                    icon: "success"
+                                }).then(()=>{
+                                    Swal.close()
+                                    location.reload()
+                                });
+                            }else{
+                                Swal.fire({
+                                    title: "Cannot Alter Records",
+                                    text: "Unable to save changes, due to the account is already forwarded to accounting. Please contact the system administrator for assistance.",
+                                    icon: "error"
+                                }).then(()=>{
+                                    Swal.close()
+                                    saving.value = false
+                                });
+                            }
+                            
+                        })
+                    }
                 })
             }else{ //means walang template sa accounting walang charges so di dapat ma tag yung subjects
                 Swal.fire({

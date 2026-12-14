@@ -487,7 +487,8 @@ class RegistrarController extends Controller
             // $finance = new FinanceController();
             date_default_timezone_set('Asia/Manila');
             $date = date('Y-m-d H:i:s');
-
+            
+            DB::beginTransaction();
             $primary = DB::table('def_enrollment')->insert([
                 'enr_enrby' => $request->input('userid'),
                 'enr_personid' => $request->input('personid'),
@@ -529,9 +530,11 @@ class RegistrarController extends Controller
                 ]);
             }
 
+            DB::commit();
             return 204;
         }
         catch (Exception $ex) {
+            DB::rollback();
             return 500;
         }
     }
@@ -1227,8 +1230,10 @@ class RegistrarController extends Controller
         $date = date('Y-m-d H:i:s');
         $request = $req->all();
 
-        foreach ($request as $ms) {
-            $milestone = DB::table('def_milestone')
+        try{
+            DB::beginTransaction();
+            foreach ($request as $ms) {
+                $milestone = DB::table('def_milestone')
                 ->select('mi_id')
                 ->where('mi_enrid', '=' , $ms['enr_id'])
                 ->where('mi_subjid', '=' , $ms['subj_id'])
@@ -1259,9 +1264,19 @@ class RegistrarController extends Controller
                         'mi_addby' => $ms['user_id']
                     ]);
                 }
+            }   
+            DB::commit();    
+            return [
+                'status' => 200
+            ]; 
+
+        }catch(\Exception $e){
+            DB::rollBack();
+            return [
+                'status' => 500
+            ];
         }
         
-        return 200; 
 
     }
 
