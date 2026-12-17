@@ -411,6 +411,7 @@ const paginate = (mode) => {
                 });
             }
             break;
+        
     }
 }
 

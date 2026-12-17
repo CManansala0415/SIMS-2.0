@@ -793,9 +793,9 @@ const resetOtherChargesDetails = () =>{
                     <button @click="search()" type="button" class="neu-btn neu-blue" tabindex="-1" :disabled="preLoading?true:false">
                         <font-awesome-icon icon="fa-solid fa-magnifying-glass"/> Search
                     </button>
-                    <button @click="showQRScanner = true" data-bs-toggle="modal" data-bs-target="#scanqrmodal" type="button" class="neu-btn neu-purple" tabindex="-1" :disabled="preLoading?true:false">
+                    <!-- <button @click="showQRScanner = true" data-bs-toggle="modal" data-bs-target="#scanqrmodal" type="button" class="neu-btn neu-purple" tabindex="-1" :disabled="preLoading?true:false">
                         <font-awesome-icon icon="fa-solid fa-id-card"/> Scan QR 
-                    </button>
+                    </button> -->
                 </div>
                 <!-- <div class="d-flex flex-wrap w-50 justify-content-end gap-2">
                     <button tabindex="-1" data-bs-toggle="modal" data-bs-target="#editdatamodal" @click="editData('new')"
