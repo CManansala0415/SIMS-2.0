@@ -1,7 +1,7 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
-import { addApplicant, getPerson, getFamily, getAward, getAttainment, updateApplicant, updatePersonDetails, deleteFamAwrAtt } from "../../Fetchers.js";
+import { addApplicant, getPerson, getFamily, getAward, getAttainment, updateApplicant, updatePersonDetails, deleteFamAwrAtt, getBarangay } from "../../Fetchers.js";
 import { getUserID } from "../../../routes/user.js";
 import Loader1 from '../loaders/Loader1.vue';
 import NeuLoader2 from '../loaders/NeuLoader2.vue';
@@ -466,6 +466,7 @@ const addAttainment = (type, data, index) =>{
     }
 }
 
+const brgyLoading = ref(false)
 const updateAddress =(type, code) =>{
     // console.log(barangay.value)
     switch(type){
@@ -503,12 +504,17 @@ const updateAddress =(type, code) =>{
         break;
 
         case 'current-barangay':
-        filteredCurrBarangay.value = barangay.value
-        filteredCurrBarangay.value = barangay.value.filter(e => {
-                if(e.citymunCode == code){
-                    return e
-                }
-            })
+        brgyLoading.value = true
+        getBarangay(code).then((results)=>{
+            filteredCurrBarangay.value = results
+            brgyLoading.value = false
+        })
+        // filteredCurrBarangay.value = barangay.value
+        // filteredCurrBarangay.value = barangay.value.filter(e => {
+        //         if(e.citymunCode == code){
+        //             return e
+        //         }
+        //     })
         break;
 
         case 'permanent-province':
@@ -535,12 +541,17 @@ const updateAddress =(type, code) =>{
         break;
 
         case 'permanent-barangay':
-        filteredPermBarangay.value = barangay.value
-        filteredPermBarangay.value = barangay.value.filter(e => {
-                if(e.citymunCode == code){
-                    return e
-                }
-            })
+        brgyLoading.value = true
+        getBarangay(code).then((results)=>{
+            filteredPermBarangay.value = results
+            brgyLoading.value = false
+        })
+        // filteredPermBarangay.value = barangay.value
+        // filteredPermBarangay.value = barangay.value.filter(e => {
+        //         if(e.citymunCode == code){
+        //             return e
+        //         }
+        //     })
         break;
         
         
@@ -910,6 +921,7 @@ const refresh = () => {
                             <select class="neu-input neu-select" id="preentbarangay" v-model="personal.per_curr_barangay"
                                 :disabled="personal.per_curr_city || saving ? false : true" required>
                                 <option>- Select Here -</option>
+                                <option v-if="brgyLoading" disabled>Loading...</option>
                                 <option v-for="(brgy, index) in filteredCurrBarangay" :value="brgy.brgyCode">
                                 {{ brgy.brgyDesc }}
                                 </option>
@@ -974,6 +986,7 @@ const refresh = () => {
                             <label for="permanentbarangay">Barangay</label>
                             <select class="neu-input neu-select" id="permanentbarangay" v-model="personal.per_perm_barangay" :disabled="saving?true:false">
                                 <option>- Select Here -</option>
+                                <option v-if="brgyLoading" disabled>Loading...</option>
                                 <option v-for="(brgy, index) in filteredPermBarangay" :value="brgy.brgyCode">
                                 {{ brgy.brgyDesc }}
                                 </option>

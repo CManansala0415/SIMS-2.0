@@ -1,7 +1,9 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
-import { updateArchiveDetails } from "../../Fetchers.js";
+import { updateArchiveDetails,
+    getBarangay
+ } from "../../Fetchers.js";
 import { getUserID } from "../../../routes/user.js";
 import Loader1 from '../loaders/Loader1.vue';
 
@@ -180,6 +182,7 @@ const copyAddress = () =>{
     
 }
 
+const brgyLoading = ref(false)
 const updateAddress =(type, code) =>{
     switch(type){
         
@@ -207,12 +210,17 @@ const updateAddress =(type, code) =>{
         break;
 
         case 'current-barangay':
-        filteredCurrBarangay.value = barangay.value
-        filteredCurrBarangay.value = barangay.value.filter(e => {
-                if(e.citymunCode == code){
-                    return e
-                }
+            brgyLoading.value = true
+            getBarangay(code).then((results)=>{
+                filteredCurrBarangay.value = results
+                brgyLoading.value = false
             })
+        // filteredCurrBarangay.value = barangay.value
+        // filteredCurrBarangay.value = barangay.value.filter(e => {
+        //         if(e.citymunCode == code){
+        //             return e
+        //         }
+        //     })
         break;
 
         case 'permanent-province':
@@ -239,12 +247,17 @@ const updateAddress =(type, code) =>{
         break;
 
         case 'permanent-barangay':
-        filteredPermBarangay.value = barangay.value
-        filteredPermBarangay.value = barangay.value.filter(e => {
-                if(e.citymunCode == code){
-                    return e
-                }
+            brgyLoading.value = true
+            getBarangay(code).then((results)=>{
+                // filteredPermBarangay.value = results
+                brgyLoading.value = false
             })
+        // filteredPermBarangay.value = barangay.value
+        // filteredPermBarangay.value = barangay.value.filter(e => {
+        // //         if(e.citymunCode == code){
+        // //             return e
+        // //         }
+        // //     })
         break;
         
         
@@ -442,6 +455,7 @@ const editAlumni = () =>{
                         <select class="form-control" id="presentbarangay" v-model="personal.arc_curr_barangay"
                             :disabled="personal.arc_curr_city || saving ? false : true" required>
                             <option>- Select Here -</option>
+                            <option v-if="brgyLoading" disabled>Loading...</option>
                             <option v-for="(brgy, index) in filteredCurrBarangay" :value="brgy.brgyCode">
                                {{ brgy.brgyDesc }}
                             </option>
@@ -503,6 +517,7 @@ const editAlumni = () =>{
                         <label for="permanentbarangay">Barangay</label>
                         <select class="form-control" id="permanentbarangay" v-model="personal.arc_perm_barangay" :disabled="saving?true:false">
                             <option>- Select Here -</option>
+                            <option v-if="brgyLoading" disabled>Loading...</option>
                             <option v-for="(brgy, index) in filteredPermBarangay" :value="brgy.brgyCode">
                                {{ brgy.brgyDesc }}
                             </option>

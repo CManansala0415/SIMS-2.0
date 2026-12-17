@@ -181,18 +181,18 @@ const booter = async () => {
     //     bootingCount.value += 1
     // })
 
-    getDemograph().then((results) => {
-        country.value = results.country
-        region.value = results.region
-        province.value = results.province
-        city.value = results.city
-        barangay.value = results.barangay
-        gender.value = results.gender
-        nationality.value = results.nationality
-        civilstatus.value = results.civilstatus
-        booting.value = 'Loading Demographic Information'
-        bootingCount.value += 1
-    })
+    // getDemograph().then((results) => {
+    //     country.value = results.country
+    //     region.value = results.region
+    //     province.value = results.province
+    //     city.value = results.city
+    //     barangay.value = results.barangay
+    //     gender.value = results.gender
+    //     nationality.value = results.nationality
+    //     civilstatus.value = results.civilstatus
+    //     booting.value = 'Loading Demographic Information'
+    //     bootingCount.value += 1
+    // })
     getAcademicDefaults().then((results) => {
         gradelvl.value = results.gradelvl
         degree.value = results.program

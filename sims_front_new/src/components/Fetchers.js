@@ -171,7 +171,7 @@ const getDemograph = async (mode, brgyid) => {
     // } catch (err) {
     //     return err
     // }
-    
+
     try {
         const resultsdemo = await axios.get('api/get-demograph/', {
             // params: {
@@ -179,20 +179,21 @@ const getDemograph = async (mode, brgyid) => {
             //     id: brgyid
             // }
         });
-
-        const resultsbarangay = await axios.get('api/get-barangay/', {
-            params: {
-                mode: mode,
-                id: brgyid
-            }
-        });
-
         let demograph = resultsdemo.data;
+        if( mode != 0){
+            const resultsbarangay = await axios.get('api/get-barangay/', {
+                params: {
+                    mode: mode,
+                    id: brgyid
+                }
+            });
+            
 
-        // Push the barangay array into the object
-        demograph.barangay = resultsbarangay.data;
-
+            // Push the barangay array into the object
+            demograph.barangay = resultsbarangay.data;
+        }
         return demograph;
+        
     } catch (err) {
         return err;
     }
@@ -267,12 +268,12 @@ const getCity = async () => {
 }
 
 let barangay = {}
-const getBarangay = async () => {
+const getBarangay = async (city) => {
 
     try {
         await axios({
             method: "GET",
-            url: 'api/get-barangay/',
+            url: `api/get-barangay/${city}/`,
         }).then(async (results) => {
             // console.log(results.data)
             barangay = results.data

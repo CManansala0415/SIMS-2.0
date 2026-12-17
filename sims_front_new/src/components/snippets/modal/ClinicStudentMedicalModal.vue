@@ -6,7 +6,8 @@ import NeuLoader2 from '../loaders/NeuLoader2.vue';
 import {
     getPerson,
     addStudentClinicalRecord,
-    getStudentClinicalRecords
+    getStudentClinicalRecords,
+    getBarangay
 } from "../../Fetchers.js";
 import { formatDateTime } from '../../Generators.js';
 
@@ -183,6 +184,7 @@ onMounted(async () => {
 
 })
 
+const brgyLoading = ref(false)
 const updateAddress = (type, code) => {
     switch (type) {
         case 'birth-city':
@@ -218,12 +220,17 @@ const updateAddress = (type, code) => {
             break;
 
         case 'current-barangay':
-            filteredCurrBarangay.value = barangay.value
-            filteredCurrBarangay.value = barangay.value.filter(e => {
-                if (e.citymunCode == code) {
-                    return e
-                }
+            brgyLoading.value = true
+            getBarangay(code).then((results)=>{
+                filteredCurrBarangay.value = results
+                brgyLoading.value = false
             })
+            // filteredCurrBarangay.value = barangay.value
+            // filteredCurrBarangay.value = barangay.value.filter(e => {
+            //     if (e.citymunCode == code) {
+            //         return e
+            //     }
+            // })
             break;
 
         case 'permanent-province':
@@ -250,12 +257,17 @@ const updateAddress = (type, code) => {
             break;
 
         case 'permanent-barangay':
-            filteredPermBarangay.value = barangay.value
-            filteredPermBarangay.value = barangay.value.filter(e => {
-                if (e.citymunCode == code) {
-                    return e
-                }
+            brgyLoading.value = true
+            getBarangay(code).then((results)=>{
+                filteredPermBarangay.value = results
+                brgyLoading.value = false
             })
+            // filteredPermBarangay.value = barangay.value
+            // filteredPermBarangay.value = barangay.value.filter(e => {
+            //     if (e.citymunCode == code) {
+            //         return e
+            //     }
+            // })
             break;
 
 
@@ -345,7 +357,7 @@ const updateMedicalRecords = () => {
                                 <p>Region: <span class="text-uppercase">{{ filteredCurrRegion.find(reg => reg.regCode === personal.per_curr_region)?.regDesc || '—' }}</span></p>
                                 <p>Province: <span class="text-uppercase">{{ filteredCurrProvince.find(prov => prov.provCode === personal.per_curr_province)?.provDesc || '—' }}</span></p>
                                 <p>City: <span class="text-uppercase">{{ filteredCurrCity.find(city => city.citymunCode === personal.per_curr_city)?.citymunDesc || '—' }}</span></p>
-                                <p>Barangay: <span class="text-uppercase">{{ filteredCurrBarangay.find(bar => bar.brgyCode === personal.per_curr_barangay)?.brgyDesc || '—' }}</span></p>
+                                <p v-if="Object.keys(filteredCurrBarangay).length">Barangay: <span class="text-uppercase">{{ filteredCurrBarangay.find(bar => bar.brgyCode === personal.per_curr_barangay)?.brgyDesc || '—' }}</span></p>
                                 <p>Zipcode: <span class="text-uppercase">{{ personal.per_curr_zipcode }}</span></p>
                             </div>
                             <div class="col-md-12 col-lg-6 px-3">
@@ -354,7 +366,7 @@ const updateMedicalRecords = () => {
                                 <p>Region: <span class="text-uppercase">{{ filteredPermRegion.find(reg => reg.regCode === personal.per_perm_region)?.regDesc || '—' }}</span></p>
                                 <p>Province: <span class="text-uppercase">{{ filteredPermProvince.find(prov => prov.provCode === personal.per_perm_province)?.provDesc || '—' }}</span></p>
                                 <p>City: <span class="text-uppercase">{{ filteredPermCity.find(city => city.citymunCode === personal.per_perm_city)?.citymunDesc || '—' }}</span></p>
-                                <p>Barangay: <span class="text-uppercase">{{ filteredPermBarangay.find(bar => bar.brgyCode === personal.per_perm_barangay)?.brgyDesc || '—' }}</span></p>
+                                <p v-if="Object.keys(filteredPermBarangay).length">Barangay: <span class="text-uppercase">{{ filteredPermBarangay.find(bar => bar.brgyCode === personal.per_perm_barangay)?.brgyDesc || '—' }}</span></p>
                                 <p>Zipcode: <span class="text-uppercase">{{ personal.per_perm_zipcode }}</span></p>
                             </div>
                         </div>
