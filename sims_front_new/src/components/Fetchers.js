@@ -2426,16 +2426,19 @@ const getEmployeeAccount = async (userid) => {
 
 let qrdata = {}
 const getQRData = async (userid, mode) => {
+    userid = String(userid);
+    // console.log(userid)
     try {
-        await axios({
+        const results = await axios({
             method: "GET",
             url: 'api/get-qr-data/' + userid + '/' + mode,
-        }).then(async (results) => {
-            qrdata = results.data.data
-        })
-        return qrdata
+        });
+
+        qrdata = results.data.data;
+
+        return qrdata;
     } catch (err) {
-        return err
+        return err;
     }
 }
 

@@ -46,9 +46,10 @@ const search = () =>{
     
     let x = refid.value? refid.value:0
     let key = "SIMS_CLCST_@2026!--*";
-    const decrypted = lvl2Decrypt(x, key);
+    const decrypted = JSON.parse(lvl2Decrypt(x, key));
 
-    getQRData(decrypted, mode.value).then((result)=>{
+    // console.log(decrypted.sid)
+    getQRData(decrypted.sid, mode.value).then((result)=>{
         emit('fetchData', result)
         refid.value = ''
         preLoading.value=false
