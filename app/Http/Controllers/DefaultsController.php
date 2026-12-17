@@ -167,10 +167,17 @@ class DefaultsController extends Controller
         ->get();
         return $barangay; 
     }
-    public function getAllBarangay()
+    public function getAllBarangay(Request $params)
     {
-        $barangay = DB::table('sett_ph_barangay')->orderBy('brgyDesc')
-        ->get();
+        if($params->mode == 1){
+            $barangay = DB::table('sett_ph_barangay')->orderBy('brgyDesc')
+            ->where('sett_ph_barangay.brgyCode','=',$params->id)
+            ->get();
+        }else{
+            $barangay = DB::table('sett_ph_barangay')->orderBy('brgyDesc')
+            ->get();
+        }
+        
         return $barangay; 
     }
 

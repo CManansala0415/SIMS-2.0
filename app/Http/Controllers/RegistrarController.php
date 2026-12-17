@@ -684,492 +684,180 @@ class RegistrarController extends Controller
     } 
 
     public function getStudentFiltering($limit, $offset, $fname, $mname, $lname, $program, $gradelvl, $course, $mode)
-    {   
-        // kapag newly refresh no params for search
-        if(($fname == 404)&&($mname == 404)&&($lname == 404)&&($program == 0)&&($gradelvl == 0)&&($course == 0)&&($mode==1)){
+    {
+        $demograph = new DefaultsController();
+        $demographData = $demograph->getDemograph();
 
-            if($limit == 0 && $offset == 0){
-                // $student = DB::table('def_enrollment')
-                // ->leftJoin('def_person', 'def_enrollment.enr_personid', '=', 'def_person.per_id')
-                // ->leftJoin('sett_ph_country as currcountry', 'def_person.per_curr_country', '=', 'currcountry.countryCode') 
-                // ->leftJoin('sett_ph_province as currprovince', 'def_person.per_curr_province', '=', 'currprovince.provCode') 
-                // ->leftJoin('sett_ph_city as currcity', 'def_person.per_curr_city', '=', 'currcity.citymunCode') 
-                // ->leftJoin('sett_ph_barangay as currbarangay', 'def_person.per_curr_barangay', '=', 'currbarangay.brgyCode') 
+        $countries = collect($demographData['country'])->keyBy('countryID');
+        $regions   = collect($demographData['region'])->keyBy('regCode');
+        $provinces = collect($demographData['province'])->keyBy('provCode');
+        $cities    = collect($demographData['city'])->keyBy('citymunCode');
 
-                // ->leftJoin('sett_ph_country as permcountry', 'def_person.per_perm_country', '=', 'permcountry.countryCode') 
-                // ->leftJoin('sett_ph_province as permprovince', 'def_person.per_perm_province', '=', 'permprovince.provCode') 
-                // ->leftJoin('sett_ph_city as permcity', 'def_person.per_perm_city', '=', 'permcity.citymunCode') 
-                // ->leftJoin('sett_ph_barangay as permbarangay', 'def_person.per_perm_barangay', '=', 'permbarangay.brgyCode') 
+        $mapStudent = function ($students) use ($countries, $regions, $provinces, $cities) {
 
-                // ->leftJoin('def_student_identification', 'def_person.per_id', '=', 'def_student_identification.ident_personid') 
-                // ->select(  
-                //     'def_enrollment.*',
-                //     'def_person.*',
-                //     'def_student_identification.ident_identification as studentid',
-                //     'currcountry.name as currcountryname',
-                //     'currprovince.provDesc as currprovincename',
-                //     'currcity.citymunDesc as currcityname',
-                //     'currbarangay.brgyDesc as currbarangayname',
+            return collect($students)->map(function ($person) use ($countries, $regions, $provinces, $cities) {
 
-                //     'permcountry.name as permcountryname',
-                //     'permprovince.provDesc as permprovincename',
-                //     'permcity.citymunDesc as permcityname',
-                //     'permbarangay.brgyDesc as permbarangayname',
-                // )
-                // ->orderBy('def_enrollment.enr_course')
-                // ->orderByDesc('def_enrollment.enr_dateenrolled')
-                // ->where('def_enrollment.enr_status', '=' , 1)
-                // ->get();
+                $person->per_birth_country =
+                    $countries->get($person->per_birth_country)->name ?? null;
 
-                $demograph = new DefaultsController();
-                $demographData = $demograph->getDemograph();
-                $barangayData = $demograph->getAllBarangay();
-                // $def_person = DB::table('def_person')->get();
+                $person->per_birth_province =
+                    $provinces->get($person->per_birth_province)->provDesc ?? null;
 
-                $def_person = DB::table('def_enrollment')
-                ->leftJoin('def_person', 'def_enrollment.enr_personid', '=', 'def_person.per_id') 
-                ->leftJoin('def_student_identification', 'def_person.per_id', '=', 'def_student_identification.ident_personid') 
-                ->select(  
-                    'def_enrollment.*',
-                    'def_person.*',
-                    'def_student_identification.ident_identification as studentid',
-                )
-                ->orderBy('def_enrollment.enr_dateenrolled')
-                ->orderByDesc('def_enrollment.enr_dateenrolled')
-                ->where('def_enrollment.enr_status', '=' , 1)
-                ->get();
+                $person->per_birth_city =
+                    $cities->get($person->per_birth_city)->citymunDesc ?? null;
 
-                // 1. Key everything by their UNIQUE geographic code for instant direct lookup
-                $countries = collect($demographData['country'])->keyBy('countryID'); 
-                $regions   = collect($demographData['region'])->keyBy('regCode'); 
-                $provinces = collect($demographData['province'])->keyBy('provCode'); // Key by its own unique code
-                $cities    = collect($demographData['city'])->keyBy('citymunCode');   // Key by its own unique code
-                $barangays = $barangayData;    // Key by its own unique code
-                // $barangays = collect($demographData['barangay'])->keyBy('brgyCode');    // Key by its own unique code
+                $person->per_curr_country =
+                    $countries->get($person->per_curr_country)->name ?? null;
 
-                // 2. Map the person data (Added $regions to the use statement)
-                $student = collect($def_person)->map(function ($person) use ($countries, $regions, $provinces, $cities, $barangays) {
-                    
-                    // Birth Address Lookups
-                    $person->per_birth_country  = $countries->get($person->per_birth_country)->name ?? null;
-                    $person->per_birth_province = $provinces->get($person->per_birth_province)->provDesc ?? null;
-                    $person->per_birth_city     = $cities->get($person->per_birth_city)->citymunDesc ?? null;
+                $person->per_curr_region =
+                    $regions->get($person->per_curr_region)->regDesc ?? null;
 
-                    // Current Address Lookups
-                    $person->per_curr_country  = $countries->get($person->per_curr_country)->name ?? null;
-                    $person->per_curr_region   = $regions->get($person->per_curr_region)->regDesc ?? null;
-                    $person->per_curr_province = $provinces->get($person->per_curr_province)->provDesc ?? null;
-                    $person->per_curr_city     = $cities->get($person->per_curr_city)->citymunDesc ?? null;
-                    $person->per_curr_barangay = $barangays->get($person->per_curr_barangay)->brgyDesc ?? null;
+                $person->per_curr_province =
+                    $provinces->get($person->per_curr_province)->provDesc ?? null;
 
-                    // Permanent Address Lookups
-                    $person->per_perm_country  = $countries->get($person->per_perm_country)->name ?? null;
-                    $person->per_perm_region   = $regions->get($person->per_perm_region)->regDesc ?? null;
-                    $person->per_perm_province = $provinces->get($person->per_perm_province)->provDesc ?? null;
-                    $person->per_perm_city     = $cities->get($person->per_perm_city)->citymunDesc ?? null;
-                    $person->per_perm_barangay = $barangays->get($person->per_perm_barangay)->brgyDesc ?? null;
+                $person->per_curr_city =
+                    $cities->get($person->per_curr_city)->citymunDesc ?? null;
 
-                    // Create a complete, clean address string (Fixed duplicate province typo)
-                    $addressParts = array_filter([
-                        $person->per_curr_barangay,
-                        $person->per_curr_city,
-                        $person->per_curr_province,
-                        $person->per_curr_region,
-                        $person->per_curr_country
-                    ]);
-                    
-                    $person->full_address = implode(', ', $addressParts);
-                    return $person;
-                })->all();
-                
-            }else{
-                // $student = DB::table('def_enrollment')
-                // ->leftJoin('def_person', 'def_enrollment.enr_personid', '=', 'def_person.per_id') 
-                // ->leftJoin('sett_ph_country as currcountry', 'def_person.per_curr_country', '=', 'currcountry.countryCode') 
-                // ->leftJoin('sett_ph_province as currprovince', 'def_person.per_curr_province', '=', 'currprovince.provCode') 
-                // ->leftJoin('sett_ph_city as currcity', 'def_person.per_curr_city', '=', 'currcity.citymunCode') 
-                // ->leftJoin('sett_ph_barangay as currbarangay', 'def_person.per_curr_barangay', '=', 'currbarangay.brgyCode') 
+                $person->per_perm_country =
+                    $countries->get($person->per_perm_country)->name ?? null;
 
-                // ->leftJoin('sett_ph_country as permcountry', 'def_person.per_perm_country', '=', 'permcountry.countryCode') 
-                // ->leftJoin('sett_ph_province as permprovince', 'def_person.per_perm_province', '=', 'permprovince.provCode') 
-                // ->leftJoin('sett_ph_city as permcity', 'def_person.per_perm_city', '=', 'permcity.citymunCode') 
-                // ->leftJoin('sett_ph_barangay as permbarangay', 'def_person.per_perm_barangay', '=', 'permbarangay.brgyCode')
-                // ->leftJoin('def_student_identification', 'def_person.per_id', '=', 'def_student_identification.ident_personid') 
-                // ->select(  
-                //     'def_enrollment.*',
-                //     'def_person.*',
-                //     'def_student_identification.ident_identification as studentid',
-                //     'currcountry.name as currcountryname',
-                //     'currprovince.provDesc as currprovincename',
-                //     'currcity.citymunDesc as currcityname',
-                //     'currbarangay.brgyDesc as currbarangayname',
+                $person->per_perm_region =
+                    $regions->get($person->per_perm_region)->regDesc ?? null;
 
-                //     'permcountry.name as permcountryname',
-                //     'permprovince.provDesc as permprovincename',
-                //     'permcity.citymunDesc as permcityname',
-                //     'permbarangay.brgyDesc as permbarangayname',
-                // )
-                // ->orderBy('def_enrollment.enr_dateenrolled')
-                // ->orderByDesc('def_enrollment.enr_dateenrolled')
-                // ->where('def_enrollment.enr_status', '=' , 1)
-                // ->limit($limit)
-                // ->offset($offset)
-                // ->get();
+                $person->per_perm_province =
+                    $provinces->get($person->per_perm_province)->provDesc ?? null;
 
-                $demograph = new DefaultsController();
-                $demographData = $demograph->getDemograph();
-                $barangayData = $demograph->getAllBarangay();
-                // $def_person = DB::table('def_person')->get();
+                $person->per_perm_city =
+                    $cities->get($person->per_perm_city)->citymunDesc ?? null;
 
-                $def_person = DB::table('def_enrollment')
-                ->leftJoin('def_person', 'def_enrollment.enr_personid', '=', 'def_person.per_id') 
-                ->leftJoin('def_student_identification', 'def_person.per_id', '=', 'def_student_identification.ident_personid') 
-                ->select(  
-                    'def_enrollment.*',
-                    'def_person.*',
-                    'def_student_identification.ident_identification as studentid',
-                )
-                ->orderBy('def_enrollment.enr_dateenrolled')
-                ->orderByDesc('def_enrollment.enr_dateenrolled')
-                ->where('def_enrollment.enr_status', '=' , 1)
-                ->limit($limit)
-                ->offset($offset)
-                ->get();
-
-                // 1. Key everything by their UNIQUE geographic code for instant direct lookup
-                $countries = collect($demographData['country'])->keyBy('countryID'); 
-                $regions   = collect($demographData['region'])->keyBy('regCode'); 
-                $provinces = collect($demographData['province'])->keyBy('provCode'); // Key by its own unique code
-                $cities    = collect($demographData['city'])->keyBy('citymunCode');   // Key by its own unique code
-                $barangays = $barangayData;    // Key by its own unique code
-                // $barangays = collect($demographData['barangay'])->keyBy('brgyCode');    // Key by its own unique code
-
-                // 2. Map the person data (Added $regions to the use statement)
-                $student = collect($def_person)->map(function ($person) use ($countries, $regions, $provinces, $cities, $barangays) {
-                    
-                    // Birth Address Lookups
-                    $person->per_birth_country  = $countries->get($person->per_birth_country)->name ?? null;
-                    $person->per_birth_province = $provinces->get($person->per_birth_province)->provDesc ?? null;
-                    $person->per_birth_city     = $cities->get($person->per_birth_city)->citymunDesc ?? null;
-
-                    // Current Address Lookups
-                    $person->per_curr_country  = $countries->get($person->per_curr_country)->name ?? null;
-                    $person->per_curr_region   = $regions->get($person->per_curr_region)->regDesc ?? null;
-                    $person->per_curr_province = $provinces->get($person->per_curr_province)->provDesc ?? null;
-                    $person->per_curr_city     = $cities->get($person->per_curr_city)->citymunDesc ?? null;
-                    $person->per_curr_barangay = $barangays->get($person->per_curr_barangay)->brgyDesc ?? null;
-
-                    // Permanent Address Lookups
-                    $person->per_perm_country  = $countries->get($person->per_perm_country)->name ?? null;
-                    $person->per_perm_region   = $regions->get($person->per_perm_region)->regDesc ?? null;
-                    $person->per_perm_province = $provinces->get($person->per_perm_province)->provDesc ?? null;
-                    $person->per_perm_city     = $cities->get($person->per_perm_city)->citymunDesc ?? null;
-                    $person->per_perm_barangay = $barangays->get($person->per_perm_barangay)->brgyDesc ?? null;
-
-                    // Create a complete, clean address string (Fixed duplicate province typo)
-                    $addressParts = array_filter([
-                        $person->per_curr_barangay,
-                        $person->per_curr_city,
-                        $person->per_curr_province,
-                        $person->per_curr_region,
-                        $person->per_curr_country
-                    ]);
-                    
-                    $person->full_address = implode(', ', $addressParts);
-                    return $person;
-                })->all();
-            }
-           
-            $count = DB::table('def_enrollment')
-            ->leftJoin('def_person', 'def_enrollment.enr_personid', '=', 'def_person.per_id') 
-            ->select(  
-                'def_enrollment.*',
-                'def_person.*',
-            )                        
-            ->orderBy('def_enrollment.enr_course')
-            ->orderByDesc('def_enrollment.enr_dateenrolled')
-            ->where('def_enrollment.enr_status', '=' , 1)
-            ->count();
-        }
-        // kapag may params for search
-        // ($fname != 404)||($mname != 404)||($lname != 404) && ($limit == 1 && $offset == 1)
-        else if (($fname == 404)&&($mname == 404)&&($lname == 404)&&($mode==1)){
-            // $student = DB::table('def_enrollment')
-            //             ->leftJoin('def_person', 'def_enrollment.enr_personid', '=', 'def_person.per_id')
-            //             ->leftJoin('sett_ph_country as currcountry', 'def_person.per_curr_country', '=', 'currcountry.countryCode') 
-            //             ->leftJoin('sett_ph_province as currprovince', 'def_person.per_curr_province', '=', 'currprovince.provCode') 
-            //             ->leftJoin('sett_ph_city as currcity', 'def_person.per_curr_city', '=', 'currcity.citymunCode') 
-            //             ->leftJoin('sett_ph_barangay as currbarangay', 'def_person.per_curr_barangay', '=', 'currbarangay.brgyCode') 
-
-            //             ->leftJoin('sett_ph_country as permcountry', 'def_person.per_perm_country', '=', 'permcountry.countryCode') 
-            //             ->leftJoin('sett_ph_province as permprovince', 'def_person.per_perm_province', '=', 'permprovince.provCode') 
-            //             ->leftJoin('sett_ph_city as permcity', 'def_person.per_perm_city', '=', 'permcity.citymunCode') 
-            //             ->leftJoin('sett_ph_barangay as permbarangay', 'def_person.per_perm_barangay', '=', 'permbarangay.brgyCode') 
-            //             ->leftJoin('def_student_identification', 'def_person.per_id', '=', 'def_student_identification.ident_personid') 
-            //             ->select(  
-            //                 'def_enrollment.*',
-            //                 'def_person.*',
-            //                 'def_student_identification.ident_identification as studentid',
-            //                 'currcountry.name as currcountryname',
-            //                 'currprovince.provDesc as currprovincename',
-            //                 'currcity.citymunDesc as currcityname',
-            //                 'currbarangay.brgyDesc as currbarangayname',
-
-            //                 'permcountry.name as permcountryname',
-            //                 'permprovince.provDesc as permprovincename',
-            //                 'permcity.citymunDesc as permcityname',
-            //                 'permbarangay.brgyDesc as permbarangayname',
-            //             )
-            //             ->orderBy('def_enrollment.enr_course')
-            //             ->orderByDesc('def_enrollment.enr_dateenrolled')
-            //             ->where('def_person.per_status', '=',  1)
-            //             ->where('def_enrollment.enr_status', '=' , 1)
-            //             ->orWhere('def_enrollment.enr_gradelvl', '=' , $gradelvl)
-            //             ->orWhere('def_enrollment.enr_program', '=' , $program)
-            //             ->orWhere('def_enrollment.enr_course', '=' , $course)
-            //             ->get();
-            // $count =  DB::table('def_enrollment')
-            //             ->leftJoin('def_person', 'def_enrollment.enr_personid', '=', 'def_person.per_id') 
-            //             ->select(  
-            //                 'def_enrollment.*',
-            //                 'def_person.*',
-            //             )                        
-            //             ->orderBy('def_enrollment.enr_course')
-            //             ->orderByDesc('def_enrollment.enr_dateenrolled')
-            //             ->where('def_person.per_status', '=',  1)
-            //             ->where('def_enrollment.enr_status', '=' , 1)
-            //             ->orWhere('def_enrollment.enr_gradelvl', '=' , $gradelvl)
-            //             ->orWhere('def_enrollment.enr_program', '=' , $program)
-            //             ->orWhere('def_enrollment.enr_course', '=' , $course)
-            //             ->count();   
-                        
-            $demograph = new DefaultsController();
-            $demographData = $demograph->getDemograph();
-            $barangayData = $demograph->getAllBarangay();
-            // $def_person = DB::table('def_person')->get();
-            $def_person = $student = DB::table('def_enrollment')
-                        ->leftJoin('def_person', 'def_enrollment.enr_personid', '=', 'def_person.per_id')
-                        ->leftJoin('def_student_identification', 'def_person.per_id', '=', 'def_student_identification.ident_personid') 
-                        ->select(  
-                            'def_enrollment.*',
-                            'def_person.*',
-                            'def_student_identification.ident_identification as studentid',
-                        )
-                        ->orderBy('def_enrollment.enr_course')
-                        ->orderByDesc('def_enrollment.enr_dateenrolled')
-                        ->where('def_person.per_status', '=',  1)
-                        ->where('def_enrollment.enr_status', '=' , 1)
-                        ->orWhere('def_enrollment.enr_gradelvl', '=' , $gradelvl)
-                        ->orWhere('def_enrollment.enr_program', '=' , $program)
-                        ->orWhere('def_enrollment.enr_course', '=' , $course)
-                        ->get();
-
-            // 1. Key everything by their UNIQUE geographic code for instant direct lookup
-            $countries = collect($demographData['country'])->keyBy('countryID'); 
-            $regions   = collect($demographData['region'])->keyBy('regCode'); 
-            $provinces = collect($demographData['province'])->keyBy('provCode'); // Key by its own unique code
-            $cities    = collect($demographData['city'])->keyBy('citymunCode');   // Key by its own unique code
-            $barangays = $barangayData;     // Key by its own unique code
-            // $barangays = collect($demographData['barangay'])->keyBy('brgyCode');    // Key by its own unique code
-
-            // 2. Map the person data (Added $regions to the use statement)
-            $student = collect($def_person)->map(function ($person) use ($countries, $regions, $provinces, $cities, $barangays) {
-                
-                // Birth Address Lookups
-                $person->per_birth_country  = $countries->get($person->per_birth_country)->name ?? null;
-                $person->per_birth_province = $provinces->get($person->per_birth_province)->provDesc ?? null;
-                $person->per_birth_city     = $cities->get($person->per_birth_city)->citymunDesc ?? null;
-
-                // Current Address Lookups
-                $person->per_curr_country  = $countries->get($person->per_curr_country)->name ?? null;
-                $person->per_curr_region   = $regions->get($person->per_curr_region)->regDesc ?? null;
-                $person->per_curr_province = $provinces->get($person->per_curr_province)->provDesc ?? null;
-                $person->per_curr_city     = $cities->get($person->per_curr_city)->citymunDesc ?? null;
-                $person->per_curr_barangay = $barangays->get($person->per_curr_barangay)->brgyDesc ?? null;
-
-                // Permanent Address Lookups
-                $person->per_perm_country  = $countries->get($person->per_perm_country)->name ?? null;
-                $person->per_perm_region   = $regions->get($person->per_perm_region)->regDesc ?? null;
-                $person->per_perm_province = $provinces->get($person->per_perm_province)->provDesc ?? null;
-                $person->per_perm_city     = $cities->get($person->per_perm_city)->citymunDesc ?? null;
-                $person->per_perm_barangay = $barangays->get($person->per_perm_barangay)->brgyDesc ?? null;
-
-                // Create a complete, clean address string (Fixed duplicate province typo)
-                $addressParts = array_filter([
-                    $person->per_curr_barangay,
+                $person->full_address = implode(', ', array_filter([
+                    $person->currbarangayname ?? null,
                     $person->per_curr_city,
                     $person->per_curr_province,
                     $person->per_curr_region,
                     $person->per_curr_country
-                ]);
-                
-                $person->full_address = implode(', ', $addressParts);
+                ]));
+
                 return $person;
-            })->all();
 
-            $count =  DB::table('def_enrollment')
-                    ->leftJoin('def_person', 'def_enrollment.enr_personid', '=', 'def_person.per_id') 
-                    ->select(  
-                        'def_enrollment.*',
-                        'def_person.*',
-                    )                        
-                    ->orderBy('def_enrollment.enr_course')
-                    ->orderByDesc('def_enrollment.enr_dateenrolled')
-                    ->where('def_person.per_status', '=',  1)
-                    ->where('def_enrollment.enr_status', '=' , 1)
-                    ->orWhere('def_enrollment.enr_gradelvl', '=' , $gradelvl)
-                    ->orWhere('def_enrollment.enr_program', '=' , $program)
-                    ->orWhere('def_enrollment.enr_course', '=' , $course)
-                    ->count();  
+            })->values()->all();
+        };
 
-                    
-        }
-        //para to sa enrollment view listing filter
-        else if ($mode==2){
-            $student = DB::table('def_enrollment')
-                ->leftJoin('def_person', 'def_enrollment.enr_personid', '=', 'def_person.per_id') 
-                ->select(  
-                    'def_enrollment.*',
-                    'def_person.*',
-                )                        
-                ->where('def_person.per_status', '=',  1)
-                ->where('def_enrollment.enr_status', '=' , 1)
-                ->where(function($query) use ($program, $gradelvl, $course) {
-                    if($program !=0 && $gradelvl == 0 && $course == 0){
-                        $query->where('def_enrollment.enr_program', '=',  $program);
-                    }else if($program !=0 && $gradelvl != 0 && $course == 0){
-                        $query->where('def_enrollment.enr_program', '=',  $program)
-                        ->where('def_enrollment.enr_gradelvl', '=',  $gradelvl);
-                    }else if($program ==0 && $gradelvl != 0 && $course == 0){
-                        $query->where('def_enrollment.enr_gradelvl', '=',  $gradelvl);
-                    }else if($program !=0 && $gradelvl != 0 && $course == 0){
-                        $query->where('def_enrollment.enr_program', '=',  $program)
-                        ->where('def_enrollment.enr_gradelvl', '=',  $gradelvl);
-                    }else if($program ==0 && $gradelvl == 0 && $course != 0){
-                        $query->where('def_enrollment.enr_course', '=',  $course);
-                    }else if($program ==0 && $gradelvl != 0 && $course != 0){
-                        $query->where('def_enrollment.enr_course', '=',  $course)
-                        ->where('def_enrollment.enr_gradelvl', '=',  $gradelvl);
-                    }else if($program !=0 && $gradelvl == 0 && $course != 0){
-                        $query->where('def_enrollment.enr_program', '=',  $program)
-                        ->where('def_enrollment.enr_course', '=',  $course);
-                    }else{
-                        $query->where('def_enrollment.enr_program', '=',  $program)
-                        ->where('def_enrollment.enr_gradelvl', '=',  $gradelvl)
-                        ->where('def_enrollment.enr_course', '=',  $course);
+
+        $query = DB::table('def_enrollment')
+            ->leftJoin('def_person', 'def_enrollment.enr_personid', '=', 'def_person.per_id')
+            ->leftJoin(
+                'def_student_identification',
+                'def_person.per_id',
+                '=',
+                'def_student_identification.ident_personid'
+            )
+            ->leftJoin(
+                'sett_ph_barangay as currbarangay',
+                'def_person.per_curr_barangay',
+                '=',
+                'currbarangay.brgyCode'
+            )
+            ->leftJoin(
+                'sett_ph_barangay as permbarangay',
+                'def_person.per_perm_barangay',
+                '=',
+                'permbarangay.brgyCode'
+            )
+            ->where('def_person.per_status', 1)
+            ->where('def_enrollment.enr_status', 1);
+
+
+        if ($mode == 2) {
+
+            $query->where(function ($q) use ($program, $gradelvl, $course) {
+
+                if ($program != 0) {
+                    $q->where('def_enrollment.enr_program', $program);
+                }
+
+                if ($gradelvl != 0) {
+                    $q->where('def_enrollment.enr_gradelvl', $gradelvl);
+                }
+
+                if ($course != 0) {
+                    $q->where('def_enrollment.enr_course', $course);
+                }
+
+            });
+
+        } elseif ($mode == 3) {
+
+            $query->where(
+                'def_student_identification.ident_identification',
+                $fname
+            );
+
+        } else {
+
+            if ($fname != 404 || $mname != 404 || $lname != 404) {
+
+                $query->where(function ($q) use ($fname, $mname, $lname) {
+
+                    if ($fname != 404) {
+                        $q->orWhere(
+                            'def_person.per_firstname',
+                            'like',
+                            "%{$fname}%"
+                        );
                     }
-                })
-                ->limit($limit)->offset($offset)
-                ->get();
-            $count = DB::table('def_enrollment')
-                ->leftJoin('def_person', 'def_enrollment.enr_personid', '=', 'def_person.per_id') 
-                ->select(  
-                    'def_enrollment.enr_id',
-                )                        
-                ->where('def_person.per_status', '=',  1)
-                ->where('def_enrollment.enr_status', '=' , 1)
-                ->where(function($query) use ($program, $gradelvl, $course) {
-                    if($program !=0 && $gradelvl == 0 && $course == 0){
-                        $query->where('def_enrollment.enr_program', '=',  $program);
-                    }else if($program !=0 && $gradelvl != 0 && $course == 0){
-                        $query->where('def_enrollment.enr_program', '=',  $program)
-                        ->where('def_enrollment.enr_gradelvl', '=',  $gradelvl);
-                    }else if($program ==0 && $gradelvl != 0 && $course == 0){
-                        $query->where('def_enrollment.enr_gradelvl', '=',  $gradelvl);
-                    }else if($program !=0 && $gradelvl != 0 && $course == 0){
-                        $query->where('def_enrollment.enr_program', '=',  $program)
-                        ->where('def_enrollment.enr_gradelvl', '=',  $gradelvl);
-                    }else if($program ==0 && $gradelvl == 0 && $course != 0){
-                        $query->where('def_enrollment.enr_course', '=',  $course);
-                    }else if($program ==0 && $gradelvl != 0 && $course != 0){
-                        $query->where('def_enrollment.enr_course', '=',  $course)
-                        ->where('def_enrollment.enr_gradelvl', '=',  $gradelvl);
-                    }else if($program !=0 && $gradelvl == 0 && $course != 0){
-                        $query->where('def_enrollment.enr_program', '=',  $program)
-                        ->where('def_enrollment.enr_course', '=',  $course);
-                    }else{
-                        $query->where('def_enrollment.enr_program', '=',  $program)
-                        ->where('def_enrollment.enr_gradelvl', '=',  $gradelvl)
-                        ->where('def_enrollment.enr_course', '=',  $course);
+
+                    if ($mname != 404) {
+                        $q->orWhere(
+                            'def_person.per_middlename',
+                            'like',
+                            "%{$mname}%"
+                        );
                     }
-                })
-                // ->limit($limit)->offset($offset)
-                ->get();
-        }
-        else if ($mode==3){ //qr search
-            $student = DB::table('def_enrollment')
-                        ->leftJoin('def_person', 'def_enrollment.enr_personid', '=', 'def_person.per_id') 
-                        ->leftJoin('def_student_identification', 'def_person.per_id', '=', 'def_student_identification.ident_personid') 
-                        ->select(  
-                            'def_enrollment.*',
-                            'def_person.*',
-                            'def_student_identification.ident_identification as studentid',
-                        )
-                        ->where('def_person.per_status', '=',  1)
-                        ->where('def_enrollment.enr_status', '=' , 1)
-                        ->where('def_student_identification.ident_identification', '=' , $fname)
-                        ->get();
-            $count =  DB::table('def_enrollment')
-                        ->leftJoin('def_person', 'def_enrollment.enr_personid', '=', 'def_person.per_id') 
-                        ->leftJoin('def_student_identification', 'def_person.per_id', '=', 'def_student_identification.ident_personid') 
-                        ->select(  
-                            'def_enrollment.*',
-                            'def_person.*',
-                        )
-                        ->where('def_person.per_status', '=',  1)
-                        ->where('def_enrollment.enr_status', '=' , 1)
-                        ->where('def_student_identification.ident_identification', '=' , $fname)
-                        ->count();  
-        }
-        else{
-             $student = DB::table('def_enrollment')
-                        ->leftJoin('def_person', 'def_enrollment.enr_personid', '=', 'def_person.per_id') 
-                        ->leftJoin('def_student_identification', 'def_person.per_id', '=', 'def_student_identification.ident_personid') 
-                        ->select(  
-                            'def_enrollment.*',
-                            'def_person.*',
-                            'def_student_identification.ident_identification as studentid',
-                        )
-                        ->where('def_person.per_status', '=',  1)
-                        ->where('def_enrollment.enr_status', '=' , 1)
-                        
-                        ->where(function($query) use ($fname, $mname, $lname) {
-                            $query->orWhere('def_person.per_firstname', 'like',  '%' . $fname .'%')
-                            ->orWhere('def_person.per_middlename', 'like',  '%' . $mname .'%')
-                            ->orWhere('def_person.per_lastname', 'like',  '%' . $lname .'%');
-                        })
-                        // ->where(function($query) use ($program, $gradelvl, $course) {
-                        //     $query->orWhere('def_enrollment.enr_gradelvl', '=', $gradelvl)
-                        //     ->orWhere('def_enrollment.enr_program', '=',  $program)
-                        //     ->orWhere('def_enrollment.enr_course', '=',  $course);
-                        // })
-                        ->limit($limit)->offset($offset)
-                        ->get();
-            $count =  DB::table('def_enrollment')
-                        ->leftJoin('def_person', 'def_enrollment.enr_personid', '=', 'def_person.per_id') 
-                        ->select(  
-                            'def_enrollment.*',
-                            'def_person.*',
-                        )
-                        ->where('def_person.per_status', '=',  1)
-                        ->where('def_enrollment.enr_status', '=' , 1)
-                        ->where(function($query) use ($fname, $mname, $lname) {
-                            $query->orWhere('def_person.per_firstname', 'like',  '%' . $fname .'%')
-                            ->orWhere('def_person.per_middlename', 'like',  '%' . $mname .'%')
-                            ->orWhere('def_person.per_lastname', 'like',  '%' . $lname .'%');
-                        })
-                        // ->where(function($query) use ($program, $gradelvl, $course) {
-                        //     $query->orWhere('def_enrollment.enr_gradelvl', '=', $gradelvl)
-                        //     ->orWhere('def_enrollment.enr_program', '=',  $program)
-                        //     ->orWhere('def_enrollment.enr_course', '=',  $course);
-                        // })
-                        // ->limit($limit)->offset($offset)
-                        ->count();       
+
+                    if ($lname != 404) {
+                        $q->orWhere(
+                            'def_person.per_lastname',
+                            'like',
+                            "%{$lname}%"
+                        );
+                    }
+
+                });
+
+            }
+
         }
 
-        return $data = [
-            'data' => $student,
-            'count' => $count,
+
+        $countQuery = clone $query;
+
+        $count = $countQuery->count();
+
+
+        $students = $query
+            ->select(
+                'def_enrollment.*',
+                'def_person.*',
+                'def_student_identification.ident_identification as studentid',
+                'currbarangay.brgyDesc as currbarangayname',
+                'permbarangay.brgyDesc as permbarangayname'
+            )
+            ->orderByDesc('def_enrollment.enr_dateenrolled')
+            ->when($limit > 0, function ($q) use ($limit, $offset) {
+                return $q->limit($limit)->offset($offset);
+            })
+            ->get();
+
+
+        if ($mode != 2 && $mode != 3) {
+            $students = $mapStudent($students);
+        }
+
+
+        return [
+            'data' => $students,
+            'count' => $count
         ];
     }
 
