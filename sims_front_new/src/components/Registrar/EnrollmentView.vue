@@ -79,177 +79,319 @@ const paymentDetails = ref([])
 const inQueue = ref([])
 const overallEnrollees = ref(0)
 
-const booter = async () => {
-    getAcademicDefaults().then((results) => {
-        // console.log(results)
-        gradelvl.value = results.gradelvl
-        quarter.value = results.quarter
-        course.value = results.course
-        section.value = results.section
-        program.value = results.program
-        degree.value = results.degree
-        subject.value = results.subject
-        booting.value = 'Loading Academic Information'
-        bootingCount.value += 1
-    })
+// const booter = async () => {
+//     getAcademicDefaults().then((results) => {
+//         // console.log(results)
+//         gradelvl.value = results.gradelvl
+//         quarter.value = results.quarter
+//         course.value = results.course
+//         section.value = results.section
+//         program.value = results.program
+//         degree.value = results.degree
+//         subject.value = results.subject
+//         booting.value = 'Loading Academic Information'
+//         bootingCount.value += 1
+//     })
 
-    // getProgram().then((results) => {
-    //     program.value = results
-    //     booting.value = 'Loading Program...'
-    //     bootingCount.value += 1
-    // })
-    // getProgramList().then((results) => {
-    //     course.value = results
-    //     booting.value = 'Loading Courses...'
-    //     bootingCount.value += 1
-    // })
-    getGradelvl().then((results) => {
-        gradelvl.value = results
-        booting.value = 'Loading Levels...'
-        bootingCount.value += 1
-    })
-    // getQuarter().then((results) => {
-    //     quarter.value = results
-    //     booting.value = 'Loading Quarters...'
-    //     bootingCount.value += 1
-    // })
-    // getSection().then((results) => {
-    //     section.value = results
-    //     booting.value = 'Loading Sections...'
-    //     bootingCount.value += 1
-    // })
-    // getSubject().then((results) => {
-    //     subject.value = results
-    //     booting.value = 'Loading Sections...'
-    //     bootingCount.value += 1
-    // })
-    getTaggedSubject().then((results) => {
-        taggedSubject.value = results
-        booting.value = 'Loading Subjects...'
-        bootingCount.value += 1
-    })
-    getAccountsDetails().then((results) => {
-        accounts.value = results
-        booting.value = 'Loading Accounts...'
-        bootingCount.value += 1
-    })
-    getPaymentDetails(0, 1).then((results) => {
-        paymentDetails.value = results.data
-    })
-    // getUserID().then((results) => {
-    //     userID.value = results.account.data.id
-    //     emit('fetchUser', results)
-    //     booting.value = 'Loading Users...'
-    //     bootingCount.value += 1
-    // })
-    getTotalEnrollees().then((results) => {
-        totalEnrollees.value = results
-        booting.value = 'Loading Enrollees...'
-        bootingCount.value += 1
+//     // getProgram().then((results) => {
+//     //     program.value = results
+//     //     booting.value = 'Loading Program...'
+//     //     bootingCount.value += 1
+//     // })
+//     // getProgramList().then((results) => {
+//     //     course.value = results
+//     //     booting.value = 'Loading Courses...'
+//     //     bootingCount.value += 1
+//     // })
+//     getGradelvl().then((results) => {
+//         gradelvl.value = results
+//         booting.value = 'Loading Levels...'
+//         bootingCount.value += 1
+//     })
+//     // getQuarter().then((results) => {
+//     //     quarter.value = results
+//     //     booting.value = 'Loading Quarters...'
+//     //     bootingCount.value += 1
+//     // })
+//     // getSection().then((results) => {
+//     //     section.value = results
+//     //     booting.value = 'Loading Sections...'
+//     //     bootingCount.value += 1
+//     // })
+//     // getSubject().then((results) => {
+//     //     subject.value = results
+//     //     booting.value = 'Loading Sections...'
+//     //     bootingCount.value += 1
+//     // })
+//     getTaggedSubject().then((results) => {
+//         taggedSubject.value = results
+//         booting.value = 'Loading Subjects...'
+//         bootingCount.value += 1
+//     })
+//     getAccountsDetails().then((results) => {
+//         accounts.value = results
+//         booting.value = 'Loading Accounts...'
+//         bootingCount.value += 1
+//     })
+//     getPaymentDetails(0, 1).then((results) => {
+//         paymentDetails.value = results.data
+//     })
+//     // getUserID().then((results) => {
+//     //     userID.value = results.account.data.id
+//     //     emit('fetchUser', results)
+//     //     booting.value = 'Loading Users...'
+//     //     bootingCount.value += 1
+//     // })
+//     getTotalEnrollees().then((results) => {
+//         totalEnrollees.value = results
+//         booting.value = 'Loading Enrollees...'
+//         bootingCount.value += 1
         
-        totalEnrollees.value.forEach((e) => {
-            overallEnrollees.value += e.total_enrollees
-        })
-    })
-}
+//         totalEnrollees.value.forEach((e) => {
+//             overallEnrollees.value += e.total_enrollees
+//         })
+//     })
+// }
+
+
+// onMounted(async () => {
+//     // window.stop()
+//     getUserID().then(async (results) => {
+//         userID.value = results.account.data.id
+//         accessData.value = results.access
+//         emit('fetchUser', results)
+//         try {
+//             await booter().then((results) => {
+//                 booting.value = 'Loading Students...'
+//                 bootingCount.value += 1
+//                 getStudentFiltering(limit.value, offset.value, searchFname.value, searchMname.value, searchLname.value, paramsProgram.value, paramsGradelvl.value, paramsCourse.value, 1).then((results) => {
+//                     student.value = results.data
+//                     studentCount.value = results.count
+
+//                     let x = student.value.map((e) => {
+
+//                         let y = accounts.value.findIndex((f) => {
+//                             return f.acs_enrid === e.enr_id && f.acs_status == 1
+//                         })
+
+
+//                         // get first latest account
+//                         let acsid = accounts.value
+//                             .filter(f => f.acs_enrid === e.enr_id && f.acs_status == 1)
+//                             .map(f => ({
+//                                 acs_id: f.acs_id,
+//                                 acs_status: f.acs_status
+
+//                             }))
+
+//                         //filter payments by latest account id
+//                         let filterpayments = paymentDetails.value.filter((f) => {
+//                             return f.acy_accid === acsid[0].acs_id
+//                         })
+
+//                         // if may laman si filterpayments means nakapag bayad nasya ng dp
+//                         let paid = false
+//                         if (Object.keys(filterpayments).length) {
+//                             paid = true
+//                         }
+
+//                         // stud.per_profile ? 'http://sims.clcst.edu.local:8000/storage/profiles/' + stud.per_profile : '/img/man.png'
+
+//                         let z = ''
+//                         if (e.per_profile) {
+//                             z = 'http://sims.clcst.edu.local:8000/storage/profiles/' + e.per_profile
+//                         } else {
+//                             if (e.per_gender == 2) {
+//                                 z = '/img/woman.png'
+//                             } else {
+//                                 z = '/img/man.png'
+//                             }
+//                         }
+
+//                         return {
+//                             ...e,
+//                             profile_picture: z,
+//                             is_paid: paid,
+//                             ...accounts.value[y],
+//                         }
+
+//                     })
+
+//                     student.value = x
+//                     // getNoPrint(student.value)
+
+//                     preLoading.value = false
+//                     emit('doneLoading', false)
+//                 })
+//             })
+
+//         } catch (err) {
+//             // preLoading.value = false
+//             // alert('error loading the list default components')
+//             Swal.fire({
+//                 icon: "error",
+//                 title: "Oops...",
+//                 text: "Something went wrong!",
+//                 footer: '<a href="#" disabled>Have you checked your internet connection?</a>'
+//             }).then(() => {
+//                 preLoading.value = false
+//                 emit('doneLoading', false)
+//             });
+//         }
+//     }).catch((err) => {
+//         // alert('Unauthorized Session, Please Log In')
+//         // Swal.fire({
+//         //     icon: "error",
+//         //     title: "Oops...",
+//         //     text: "Session expired, log in again",
+//         // }).then(() => {
+//         //     router.push("/");
+//         //     window.stop()
+//         // });
+//     })
+// })
+
+const booter = async () => {
+
+    const [
+        academic,
+        gradeLevels,
+        tagged,
+        accountsData,
+        payments,
+        enrollees
+    ] = await Promise.all([
+        getAcademicDefaults(),
+        getGradelvl(),
+        getTaggedSubject(),
+        getAccountsDetails(),
+        getPaymentDetails(0, 1),
+        getTotalEnrollees()
+    ]);
+
+    // Academic data
+    gradelvl.value = gradeLevels;
+
+    quarter.value = academic.quarter;
+    course.value = academic.course;
+    section.value = academic.section;
+    program.value = academic.program;
+    degree.value = academic.degree;
+    subject.value = academic.subject;
+
+    // Other data
+    taggedSubject.value = tagged;
+    accounts.value = accountsData;
+    paymentDetails.value = payments.data;
+    totalEnrollees.value = enrollees;
+    overallEnrollees.value = enrollees.reduce(
+        (total, item) => total + item.total_enrollees,
+        0
+    );
+    bootingCount.value += 6;
+};
+
+
+
+const loadStudents = async () => {
+
+    booting.value = 'Loading Students...';
+    bootingCount.value++;
+
+    const results = await getStudentFiltering(
+        limit.value,
+        offset.value,
+        searchFname.value,
+        searchMname.value,
+        searchLname.value,
+        paramsProgram.value,
+        paramsGradelvl.value,
+        paramsCourse.value,
+        1
+    );
+
+    studentCount.value = results.count;
+    // Create fast lookup tables
+    const accountMap = new Map();
+    accounts.value.forEach(account => {
+        if (
+            account.acs_status == 1 &&
+            !accountMap.has(account.acs_enrid)
+        ) {
+            accountMap.set(
+                account.acs_enrid,
+                account
+            );
+        }
+    });
+
+    const paymentSet = new Set(
+        paymentDetails.value.map(
+            payment => payment.acy_accid
+        )
+    );
+
+    student.value = results.data.map(student => {
+        const account = accountMap.get(student.enr_id);
+        let profilePicture;
+        if(student.per_profile){
+
+            profilePicture =
+                'http://sims.clcst.edu.local:8000/storage/profiles/'
+                + student.per_profile;
+
+        }
+        else {
+
+            profilePicture =
+                student.per_gender == 2
+                ? '/img/woman.png'
+                : '/img/man.png';
+
+        }
+
+        return {
+            ...student,
+
+            profile_picture: profilePicture,
+
+            is_paid: account
+                ? paymentSet.has(account.acs_id)
+                : false,
+
+            ...(account ?? {})
+        };
+
+    });
+
+    preLoading.value = false;
+    emit('doneLoading', false);
+};
 
 
 onMounted(async () => {
-    // window.stop()
-    getUserID().then(async (results) => {
-        userID.value = results.account.data.id
-        accessData.value = results.access
-        emit('fetchUser', results)
-        try {
-            await booter().then((results) => {
-                booting.value = 'Loading Students...'
-                bootingCount.value += 1
-                getStudentFiltering(limit.value, offset.value, searchFname.value, searchMname.value, searchLname.value, paramsProgram.value, paramsGradelvl.value, paramsCourse.value, 1).then((results) => {
-                    student.value = results.data
-                    studentCount.value = results.count
 
-                    let x = student.value.map((e) => {
+    try {
+        const results = await getUserID();
+        userID.value = results.account.data.id;
+        accessData.value = results.access;
+        emit('fetchUser', results);
 
-                        let y = accounts.value.findIndex((f) => {
-                            return f.acs_enrid === e.enr_id && f.acs_status == 1
-                        })
-
-
-                        // get first latest account
-                        let acsid = accounts.value
-                            .filter(f => f.acs_enrid === e.enr_id && f.acs_status == 1)
-                            .map(f => ({
-                                acs_id: f.acs_id,
-                                acs_status: f.acs_status
-
-                            }))
-
-                        //filter payments by latest account id
-                        let filterpayments = paymentDetails.value.filter((f) => {
-                            return f.acy_accid === acsid[0].acs_id
-                        })
-
-                        // if may laman si filterpayments means nakapag bayad nasya ng dp
-                        let paid = false
-                        if (Object.keys(filterpayments).length) {
-                            paid = true
-                        }
-
-                        // stud.per_profile ? 'http://sims.clcst.edu.local:8000/storage/profiles/' + stud.per_profile : '/img/man.png'
-
-                        let z = ''
-                        if (e.per_profile) {
-                            z = 'http://sims.clcst.edu.local:8000/storage/profiles/' + e.per_profile
-                        } else {
-                            if (e.per_gender == 2) {
-                                z = '/img/woman.png'
-                            } else {
-                                z = '/img/man.png'
-                            }
-                        }
-
-                        return {
-                            ...e,
-                            profile_picture: z,
-                            is_paid: paid,
-                            ...accounts.value[y],
-                        }
-
-                    })
-
-                    student.value = x
-                    // getNoPrint(student.value)
-
-                    preLoading.value = false
-                    emit('doneLoading', false)
-                })
-            })
-
-        } catch (err) {
-            // preLoading.value = false
-            // alert('error loading the list default components')
-            Swal.fire({
-                icon: "error",
-                title: "Oops...",
-                text: "Something went wrong!",
-                footer: '<a href="#" disabled>Have you checked your internet connection?</a>'
-            }).then(() => {
-                preLoading.value = false
-                emit('doneLoading', false)
-            });
-        }
-    }).catch((err) => {
-        // alert('Unauthorized Session, Please Log In')
-        // Swal.fire({
-        //     icon: "error",
-        //     title: "Oops...",
-        //     text: "Session expired, log in again",
-        // }).then(() => {
-        //     router.push("/");
-        //     window.stop()
-        // });
-    })
-})
+        await booter();
+        await loadStudents();
+    }
+    catch(error){
+        console.error(error);
+        Swal.fire({
+            icon: "error",
+            title: "Oops...",
+            text: "Something went wrong!",
+            footer: '<a href="#" disabled>Have you checked your internet connection?</a>'
+        });
+        preLoading.value = false;
+        emit('doneLoading', false);
+    }
+});
 
 
 const paginate = (mode) => {
@@ -809,7 +951,6 @@ const printID = (data) => {
 // }
 const showQRScanner = ref(false)
 const getData = (result) => {
-    console.log(result)
     student.value = result
     if(student.value){
         paginate('qr')
@@ -825,8 +966,8 @@ const getNoPrint = (data) =>{
         }
     })
 
-    console.log(inQueue.value)
-    console.log(student.value)
+    // console.log(inQueue.value)
+    // console.log(student.value)
 
 }
 

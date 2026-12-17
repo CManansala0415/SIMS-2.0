@@ -789,6 +789,7 @@ class RegistrarController extends Controller
                 'per.per_middlename',
                 'per.per_lastname',
                 'per.per_birthday',
+                'per.per_famid',
 
                 'ident.ident_identification as studentid',
 
