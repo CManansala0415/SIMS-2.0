@@ -152,7 +152,12 @@ const getRegion = async () => {
 }
 
 let demograph = {}
-const getDemograph = async () => {
+const getDemograph = async (mode, brgyid) => {
+
+    if(!mode){
+        mode = 0 // means get all barangay
+        brgyid = 0 
+    }
 
     // try {
     //     await axios({
@@ -166,10 +171,21 @@ const getDemograph = async () => {
     // } catch (err) {
     //     return err
     // }
-
+    
     try {
-        const resultsdemo = await axios.get('api/get-demograph/');
-        const resultsbarangay = await axios.get('api/get-barangay/');
+        const resultsdemo = await axios.get('api/get-demograph/', {
+            // params: {
+            //     mode: mode,
+            //     id: brgyid
+            // }
+        });
+
+        const resultsbarangay = await axios.get('api/get-barangay/', {
+            params: {
+                mode: mode,
+                id: brgyid
+            }
+        });
 
         let demograph = resultsdemo.data;
 

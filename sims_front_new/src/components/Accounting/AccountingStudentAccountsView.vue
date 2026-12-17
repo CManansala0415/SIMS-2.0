@@ -414,9 +414,10 @@ const goTo = () => {
     router.push('/application')
 }
 
+const studentData = ref([])
 const formMode = ref('')
-const editData = (id, mode) => {
-
+const editData = (id, mode, data) => {
+    studentData.value = []
     editId.value = id
     formMode.value = id
     switch(mode){
@@ -436,7 +437,7 @@ const editData = (id, mode) => {
             //         });
             //     }
             // })
-
+            studentData.value = data
             showStudAccModal.value = !showStudAccModal.value
             
             break;
@@ -842,7 +843,7 @@ const resetOtherChargesDetails = () =>{
                             </td>
                             <td v-if="accessData[0].useracc_modifying == 1" class="align-middle">
                                 <div class="d-flex gap-2 justify-content-center">
-                                    <button data-bs-toggle="modal" data-bs-target="#editdatamodal" @click="editData(app.per_id, 1)"
+                                    <button data-bs-toggle="modal" data-bs-target="#editdatamodal" @click="editData(app.per_id, 1, app)"
                                         type="button" title="View Accounts" class="neu-btn-sm neu-white">
                                         <font-awesome-icon icon="fa-solid fa-gear"/></button>
                                      <button data-bs-toggle="modal" data-bs-target="#advancedepositmodal" @click="editData(app.per_id, 5)"
@@ -906,10 +907,10 @@ const resetOtherChargesDetails = () =>{
                 <div class="modal-header">
                     <h5 class="modal-title" id="staticBackdropLabel">Accounts</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"
-                        @click="showStudAccModal = false"></button>
+                        @click="showStudAccModal = false" ></button>
                 </div>
                 <div class="modal-body neu-bg">
-                    <AccountingStudentAcc v-if="showStudAccModal" :personId="editId" :userId="userID" :modeId="1"/>
+                    <AccountingStudentAcc v-if="showStudAccModal" :personId="editId" :userId="userID" :modeId="1" :personData="studentData"/>
                 </div>
                 <div class="modal-footer d-flex justify-content-between">
                     <div class="form-group">

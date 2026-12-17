@@ -135,19 +135,21 @@ const resetSOAData = () => {
 
 const assessing = ref(false)
 onMounted(async () => {
-    preLoading.value = true
-    await loadData()
+    let brgyid = personDetails.value.per_curr_barangay
+    getDemograph(1, brgyid).then(async(res)=>{ // load the address first to maintain time 1 means fetch a barangay
+        demograph.value = res
+
+        await loadData()
+        preLoading.value = true
+
+    })
+    
 })
 
 const booter = async () => {
     getAccountsFee().then((res)=>{ 
         fees.value = res.data
     })
-
-    getDemograph().then((res)=>{ // load the address first to maintain time
-        demograph.value = res
-    })
-
 }
 const loadData = async ()=>{
      try {
