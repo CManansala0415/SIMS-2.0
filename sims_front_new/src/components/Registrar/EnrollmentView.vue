@@ -811,7 +811,9 @@ const showQRScanner = ref(false)
 const getData = (result) => {
     console.log(result)
     student.value = result
-    paginate('qr')
+    if(student.value){
+        paginate('qr')
+    }
     showQRScanner.value = !showQRScanner
     document.getElementById('hideqrscanner').click();
 }

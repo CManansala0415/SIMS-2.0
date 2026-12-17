@@ -685,115 +685,59 @@ class RegistrarController extends Controller
 
     public function getStudentFiltering($limit, $offset, $fname, $mname, $lname, $program, $gradelvl, $course, $mode)
     {
-        $demograph = new DefaultsController();
-        $demographData = $demograph->getDemograph();
-
-        $countries = collect($demographData['country'])->keyBy('countryID');
-        $regions   = collect($demographData['region'])->keyBy('regCode');
-        $provinces = collect($demographData['province'])->keyBy('provCode');
-        $cities    = collect($demographData['city'])->keyBy('citymunCode');
-
-        $mapStudent = function ($students) use ($countries, $regions, $provinces, $cities) {
-
-            return collect($students)->map(function ($person) use ($countries, $regions, $provinces, $cities) {
-
-                $person->per_birth_country =
-                    $countries->get($person->per_birth_country)->name ?? null;
-
-                $person->per_birth_province =
-                    $provinces->get($person->per_birth_province)->provDesc ?? null;
-
-                $person->per_birth_city =
-                    $cities->get($person->per_birth_city)->citymunDesc ?? null;
-
-                $person->per_curr_country =
-                    $countries->get($person->per_curr_country)->name ?? null;
-
-                $person->per_curr_region =
-                    $regions->get($person->per_curr_region)->regDesc ?? null;
-
-                $person->per_curr_province =
-                    $provinces->get($person->per_curr_province)->provDesc ?? null;
-
-                $person->per_curr_city =
-                    $cities->get($person->per_curr_city)->citymunDesc ?? null;
-
-                $person->per_perm_country =
-                    $countries->get($person->per_perm_country)->name ?? null;
-
-                $person->per_perm_region =
-                    $regions->get($person->per_perm_region)->regDesc ?? null;
-
-                $person->per_perm_province =
-                    $provinces->get($person->per_perm_province)->provDesc ?? null;
-
-                $person->per_perm_city =
-                    $cities->get($person->per_perm_city)->citymunDesc ?? null;
-
-                $person->full_address = implode(', ', array_filter([
-                    $person->currbarangayname ?? null,
-                    $person->per_curr_city,
-                    $person->per_curr_province,
-                    $person->per_curr_region,
-                    $person->per_curr_country
-                ]));
-
-                return $person;
-
-            })->values()->all();
-        };
-
-
-        $query = DB::table('def_enrollment')
-            ->leftJoin('def_person', 'def_enrollment.enr_personid', '=', 'def_person.per_id')
+        $query = DB::table('def_enrollment as enr')
+            ->join('def_person as per', 'enr.enr_personid', '=', 'per.per_id')
             ->leftJoin(
-                'def_student_identification',
-                'def_person.per_id',
+                'def_student_identification as ident',
+                'per.per_id',
                 '=',
-                'def_student_identification.ident_personid'
+                'ident.ident_personid'
             )
             ->leftJoin(
                 'sett_ph_barangay as currbarangay',
-                'def_person.per_curr_barangay',
+                'per.per_curr_barangay',
                 '=',
                 'currbarangay.brgyCode'
             )
             ->leftJoin(
                 'sett_ph_barangay as permbarangay',
-                'def_person.per_perm_barangay',
+                'per.per_perm_barangay',
                 '=',
                 'permbarangay.brgyCode'
             )
-            ->where('def_person.per_status', 1)
-            ->where('def_enrollment.enr_status', 1);
+            ->where('per.per_status', 1)
+            ->where('enr.enr_status', 1);
 
 
+        // FILTER BY PROGRAM / GRADE / COURSE
         if ($mode == 2) {
 
-            $query->where(function ($q) use ($program, $gradelvl, $course) {
+            if ($program != 0) {
+                $query->where('enr.enr_program', $program);
+            }
 
-                if ($program != 0) {
-                    $q->where('def_enrollment.enr_program', $program);
-                }
+            if ($gradelvl != 0) {
+                $query->where('enr.enr_gradelvl', $gradelvl);
+            }
 
-                if ($gradelvl != 0) {
-                    $q->where('def_enrollment.enr_gradelvl', $gradelvl);
-                }
+            if ($course != 0) {
+                $query->where('enr.enr_course', $course);
+            }
 
-                if ($course != 0) {
-                    $q->where('def_enrollment.enr_course', $course);
-                }
+        }
 
-            });
-
-        } elseif ($mode == 3) {
+        // SEARCH STUDENT ID
+        elseif ($mode == 3) {
 
             $query->where(
-                'def_student_identification.ident_identification',
+                'ident.ident_identification',
                 $fname
             );
 
-        } else {
+        }
+
+        // SEARCH NAME
+        else {
 
             if ($fname != 404 || $mname != 404 || $lname != 404) {
 
@@ -801,25 +745,25 @@ class RegistrarController extends Controller
 
                     if ($fname != 404) {
                         $q->orWhere(
-                            'def_person.per_firstname',
+                            'per.per_firstname',
                             'like',
-                            "%{$fname}%"
+                            "{$fname}%"
                         );
                     }
 
                     if ($mname != 404) {
                         $q->orWhere(
-                            'def_person.per_middlename',
+                            'per.per_middlename',
                             'like',
-                            "%{$mname}%"
+                            "{$mname}%"
                         );
                     }
 
                     if ($lname != 404) {
                         $q->orWhere(
-                            'def_person.per_lastname',
+                            'per.per_lastname',
                             'like',
-                            "%{$lname}%"
+                            "{$lname}%"
                         );
                     }
 
@@ -830,34 +774,38 @@ class RegistrarController extends Controller
         }
 
 
-        $countQuery = clone $query;
-
-        $count = $countQuery->count();
-
-
         $students = $query
-            ->select(
-                'def_enrollment.*',
-                'def_person.*',
-                'def_student_identification.ident_identification as studentid',
+            ->select([
+                'enr.enr_id',
+                'enr.enr_personid',
+                'enr.enr_program',
+                'enr.enr_course',
+                'enr.enr_gradelvl',
+                'enr.enr_quarter',
+                'enr.enr_dateenrolled',
+
+                'per.per_id',
+                'per.per_firstname',
+                'per.per_middlename',
+                'per.per_lastname',
+                'per.per_birthday',
+
+                'ident.ident_identification as studentid',
+
                 'currbarangay.brgyDesc as currbarangayname',
                 'permbarangay.brgyDesc as permbarangayname'
-            )
-            ->orderByDesc('def_enrollment.enr_dateenrolled')
+            ])
+            ->orderByDesc('enr.enr_dateenrolled')
             ->when($limit > 0, function ($q) use ($limit, $offset) {
-                return $q->limit($limit)->offset($offset);
+                $q->limit($limit)
+                ->offset($offset);
             })
             ->get();
 
 
-        if ($mode != 2 && $mode != 3) {
-            $students = $mapStudent($students);
-        }
-
-
         return [
             'data' => $students,
-            'count' => $count
+            'count' => $students->count()
         ];
     }
 
