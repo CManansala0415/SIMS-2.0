@@ -1259,7 +1259,12 @@ const getAccountStatusClass = (status) => {
 const refreshState = async() =>{
     preLoading.value = true
     resetSOAData()
-    loadData()
+
+    let brgyid = personDetails.value.per_curr_barangay
+    getDemograph(1, brgyid).then(async(res)=>{ // load the address first to maintain time 1 means fetch a barangay
+        demograph.value = res
+        await loadData()
+    })
 }
 
 const showSOA = ref(false)
