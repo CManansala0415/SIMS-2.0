@@ -610,11 +610,14 @@ const filterCurriculum = () => {
                                             </td>
                                             <td>
                                                 <button
-                                                    type="button"
+                                                    type="button" v-if="!forUpdate"
                                                     @click="removeSubject(index)"
                                                     class="neu-btn neu-red btn-sm w-100">
                                                     <font-awesome-icon icon="fa-solid fa-trash"/> Remove
                                                 </button>
+                                                <p v-else class="text-muted fst-italic p-0 m-0">
+                                                    -
+                                                </p>
                                             </td>
 
                                         </tr>
@@ -625,9 +628,12 @@ const filterCurriculum = () => {
                                                 </p>   
                                             </td>
                                             <td class="text-center">
-                                                <button @click="saveData()" :disabled="saving" type="button" class="neu-btn neu-green w-100" >
+                                                <button @click="saveData()" v-if="!forUpdate" :disabled="saving" type="button" class="neu-btn neu-green w-100" >
                                                     <font-awesome-icon icon="fa-solid fa-save"/> Save
                                                 </button>
+                                                <p v-else class="text-muted fst-italic p-0 m-0">
+                                                    -
+                                                </p>
                                             </td>
                                         </tr>
                                         <tr v-if="addedSubject.length === 0">
