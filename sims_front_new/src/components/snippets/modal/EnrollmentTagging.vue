@@ -248,7 +248,6 @@ const monitorCurriculum = (data) => {
 }
 
 const searchSubject = ref('')
-const showResults = ref(false)
 const filteredSubject = () => {
     subjectFilter.value = subjectData.value.filter(e => {
         if (
@@ -519,132 +518,187 @@ const filterCurriculum = () => {
             <!-- <div v-if="activeEnrollment">
                 <span>Enrollment is already finished, updates are not allowed during this phase.</span>
             </div> -->
-            <div class="tab-content rounded-top-0 rounded-bottom-3 border-0 text-dim" id="myTabContent small-font">
-                <div class="tab-pane fade show active" id="ctab1" role="tabpanel" aria-labelledby="tab1">
-                    <div class="border p-2">
-                        <div class="table-responsive">
-                            <!-- Subject Search -->
-                            <div class="position-relative mb-3">
-                                <input
-                                    v-model="searchSubject"
-                                    class="form-control form-control-sm p-2"
-                                    @keyup="filteredSubject"
-                                    @focus="showResults = true"
-                                    @focusout="showResults = false"
-                                    placeholder="Search Subjects Here...">
-
-                                <!-- Search Result -->
-                                <div
-                                    v-if="showResults"
-                                    class="dropdown-menu show w-100"
-                                    style="max-height: 300px; overflow-y: auto;">
-                                    <div
-                                        v-if="!Object.keys(subjectFilter).length"
-                                        class="dropdown-item text-muted hover-effect">
-                                        No Data Found
+            <div class="tab-content rounded-top-0 rounded-bottom-3 border-0 text-dim" id="myTabContent">
+                <div v-if="!activeEnrollment" class="tab-pane fade show active" id="ctab1" role="tabpanel" aria-labelledby="tab1">
+                     <div class="container overflow-hidden p-3">
+                        <span>Enrollment is already finished, updates are not allowed during this phase.</span>
+                     </div>
+                </div>
+                <div v-else class="tab-pane fade show active neu-bg neu-card rounded-top-0" id="ctab1" role="tabpanel" aria-labelledby="tab1">
+                    <div v-if="!saving">
+                        <div class="container overflow-hidden p-3">
+                            <div v-for="(e, index) in enrolleeData" class="row gy-2 gx-2">
+                                <!-- <div class="col-12 border-bottom">
+                                    <div class="p-3 neu-card p-2 rounded-3 neu-pastel-blue text-white">
+                                        <span class="fw-bold">SUBJECTS TO BE ENROLLED</span>
                                     </div>
-                                    <div
-                                        v-else
-                                        v-for="(s, index) in subjectFilter"
-                                        :key="index"
-                                        @click.prevent="addSubject(s)"
-                                        class="dropdown-item d-flex justify-content-between align-items-center hover-effect"
-                                        :class="addedSubjectId.includes(s.subj_id) ? 'neu-pastel-green' : ''">
-                                        <div>
-                                            <div class="fw-bold">
-                                                {{ s.subj_code }}
+                                </div>  -->
+                                <div class="col-12 border-bottom mb-3">
+                                    <div class="p-3 neu-card rounded-3 neu-pastel-purple text-white">
+                                         <span class="fw-bold">{{ e.prog_name }}</span>
+                                    </div>
+                                </div>
+                                <div class="col-6">
+                                    <div class="p-3 neu-card d-flex flex-column gap-2 h-100">
+                                        <span class="fw-bold">Curriculum</span>
+                                        <select class="neu-input neu-select" v-model="enr_curriculum"
+                                            @change="setData('curriculum', enr_curriculum)">
+                                            <option disabled value="">-- Select Here --</option>
+                                            <option v-for="(c, index) in curriculumFilter" :value="c.curr_id">{{ c.curr_code
+                                                }}
+                                            </option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="col-6">
+                                    <div class="p-3 neu-card d-flex h-100">
+                                        <div class="d-flex justify-content-between w-100">
+                                            <div class="w-100 d-flex flex-column justify-content-center align-items-center">
+                                                <span class="fw-bold mb-2">Section</span>
+                                                <select class="neu-input neu-select" v-model="enr_section"
+                                                    @change="setData('section', enr_section)">
+                                                    <option disabled value="">-- Select Here --</option>
+                                                    <option v-for="(s, index) in sectionSlots" :value="s.sec_id">{{ s.sec_name }} 
+                                                    </option>
+                                                </select>
                                             </div>
-
-                                            <div class="fst-italic">
-                                                {{ s.subj_name }}
+                                            <div class="w-100 d-flex flex-column justify-content-center align-items-center">
+                                                <span class="fw-bold mb-2">Slots Count: {{ slotsCount }}</span>
+                                                <small class="text-success" v-if="slotsAvailable > 0">{{ slotsAvailable }} Remaining</small>
+                                                <small class="text-danger" v-else>Slots Full!</small>
                                             </div>
                                         </div>
-                                        <span v-if="addedSubjectId.includes(s.subj_id)"
-                                            class="badge bg-success rounded-pill"> &#x2713;
-                                        </span>
                                     </div>
-
                                 </div>
-
-                            </div>
-
-                            <!-- Added Subject Table -->
-                            <div class="table-responsive">
-                                <table class="table table-bordered align-middle text-center mb-0">
-                                    <thead class="table-light">
-                                        <tr>
-                                            <th>#</th>
-                                            <th>Subject Code</th>
-                                            <th width="25%">Subject Name</th>
-                                            <th>Lecture</th>
-                                            <th>Laboratory</th>
-                                            <th>Total Units / Hours</th>
-                                            <th>Cross Enrolled (School)</th>
-                                            <th>Subject Completion</th>
-                                            <th width="120">Action</th>
-                                        </tr>
-                                    </thead>
-
-
-                                    <tbody>
-
-                                        <tr v-for="(a,index) in addedSubject" :key="index">
-                                            <td>{{ index + 1 }}</td>
-                                            <td class="fw-bold">{{ a.subj_code }}</td>
-                                            <td class="text-start">{{ a.subj_name }}</td>
-                                            <td>{{ a.subj_lec_units }}</td>
-                                            <td>{{ a.subj_lab_units }}</td>
-                                            <td class="fw-semibold">{{ a.subj_lab_units + a.subj_lec_units }}</td>
-                                            <td>
-                                                <input
-                                                    class="form-control form-control-sm" v-model="a.mi_crossenr" type="text">
-                                            </td>
-                                            <td>
-                                                <select
-                                                    class="form-select form-select-sm"v-model="a.mi_tag">
-                                                    <option value="">-- Select Type --</option>
-                                                    <option :value="1">Already Taken</option>
-                                                    <option :value="2">Advance</option>
-                                                    <option :value="3">Re-take / Back Subject</option>
-                                                </select>
-                                            </td>
-                                            <td>
-                                                <button
-                                                    type="button" v-if="!forUpdate"
-                                                    @click="removeSubject(index)"
-                                                    class="neu-btn neu-red btn-sm w-100">
-                                                    <font-awesome-icon icon="fa-solid fa-trash"/> Remove
-                                                </button>
-                                                <p v-else class="text-muted fst-italic p-0 m-0">
-                                                    -
-                                                </p>
-                                            </td>
-
-                                        </tr>
-                                        <tr>
-                                            <td colspan="8" class="text-start">
-                                                <p class="fst-italic p-0 m-0"><span class="fw-bold text-primary">Note: </span> 
-                                                    If the student enrolls specific subject only, you should select the curriculum where the subject belongs to before saving the changes.
-                                                </p>   
-                                            </td>
-                                            <td class="text-center">
-                                                <button @click="saveData()" v-if="!forUpdate" :disabled="saving" type="button" class="neu-btn neu-green w-100" >
-                                                    <font-awesome-icon icon="fa-solid fa-save"/> Save
-                                                </button>
-                                                <p v-else class="text-muted fst-italic p-0 m-0">
-                                                    -
-                                                </p>
-                                            </td>
-                                        </tr>
-                                        <tr v-if="addedSubject.length === 0">
-                                            <td colspan="9" class="text-muted">
-                                                No subjects added
-                                            </td>
-                                        </tr>
-                                    </tbody>
-                                </table>
+                                <!-- <div class="col-4">
+                                    <div class="p-3 border bg-body-secondary d-flex flex-column">
+                                        <span class="fw-bold">Relevant</span>
+                                    </div>
+                                </div> -->
                             </div>
                         </div>
+                        <div class="container overflow-hidden p-3">
+                            <div v-for="(e, index) in enrolleeData" class="d-flex flex-column neu-card-inner">
+                                <div class="w-100 mt-2">
+                                    <div class="p-3">
+                                        <span class="fw-bold">Subjects to be Enrolled</span>
+                                    </div>
+                                </div>
+                                <div class="w-100 d-flex gap-3 p-3">
+                                    <div class="w-50 neu-card p-3">
+                                        <div class="d-flex flex-column gap-2 ">
+                                            <input v-model="searchSubject" class="neu-input" @keyup="filteredSubject"
+                                                placeholder="Search Subjects Here..." />
+                                            <div class="p-3 neu-card-inner">
+                                                <div class="table-responsive" style="height: 500px;">
+                                                    <table class="neu-table">
+                                                        <thead>
+                                                            <tr>
+                                                                <th>Select Subjects</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            <tr v-if="!Object.keys(subjectFilter).length">
+                                                                <td class="align-middle text-start">
+                                                                    No Data Found
+                                                                </td>
+                                                            </tr>
+                                                            <tr v-else v-for="(s, index) in subjectFilter"
+                                                                @click="addSubject(s)">
+                                                                <td
+                                                                    :class="addedSubjectId.includes(s.subj_id) ? 'align-middle text-start neu-pastel-gray' : 'align-middle text-start '">
+                                                                    <p class="fw-bold ">{{ s.subj_code }}</p>
+                                                                    <p class=" fst-italic">{{ s.subj_name }}</p>
+                                                                </td>
+                                                            </tr>
+
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="w-50 neu-card p-3">
+                                        <div class="d-flex flex-column">
+                                            <div class="d-flex flex-column ">
+                                                <!-- <div class="shadow p-3">
+                                                    <span class="fw-bold">Subjects and Units Applied</span>
+                                                </div> -->
+                                                <div class="container overflow-auto p-3" style="height: 578px;">
+                                                    <div v-if="!Object.keys(addedSubject).length && !loadCurrItems">
+                                                        <div class="p-3 rounded-4 text-center border small-font fw-bold neu-card">
+                                                            <NeuLoader4/>
+                                                            No Subjects Added
+                                                        </div>
+                                                    </div>
+                                                    <div v-if="!Object.keys(addedSubject).length && loadCurrItems">
+                                                        <div class="p-3 rounded-4 text-center border small-font fw-bold neu-card">
+                                                            <NeuLoader2/>
+                                                        </div>
+                                                    </div>
+                                                    <div v-if="Object.keys(addedSubject).length && !loadCurrItems" v-for="(a, index) in addedSubject" class="d-flex flex-column mb-2 neu-card">
+                                                        <div class="w-100">
+                                                            <div class="p-3 text-start">
+                                                                <div class="w-100 small-font">
+                                                                    <div class="d-flex flex-column">
+                                                                        <div class="border-bottom d-flex flex-column text-start mb-3">
+                                                                            <span class="mt-3 fw-bold">{{ a.subj_code }}</span>
+                                                                            <span class="mb-3 fst-italic">{{ a.subj_name }}</span>
+                                                                        </div>
+                                                                        <div class="d-flex gap-2 mb-1 align-items-center">
+                                                                            <span class="w-25">Lecture Units</span>
+                                                                            <input v-model="a.subj_lec_units" type="text" class="neu-input w-75" disabled>
+                                                                        </div>
+                                                                        <div class="d-flex gap-2 mb-1 align-items-center">
+                                                                            <span class="w-25">Laboratory Units</span>
+                                                                            <input v-model="a.subj_lab_units" type="text" class="neu-input w-75" disabled>
+                                                                        </div>
+                                                                        <div class="d-flex gap-2 mb-3 align-items-center">
+                                                                            <span class="w-25">Total Units / Hours</span>
+                                                                            <input :value="a.subj_lab_units + a.subj_lec_units" type="text" class="neu-input w-75" disabled>
+                                                                        </div>
+                                                                        <!-- <div class="mb-1">
+                                                                            <label for="cross" class="form-label">Cross Enrolled (School)</label>
+                                                                            <input class="form-control form-control-sm" type="text" v-model="addedSubject[index].mi_crossenr">
+                                                                        </div> -->
+                                                                        <!-- <div class="mb-1">
+                                                                            <label for="cross" class="form-label">Subject Completion</label>
+                                                                            <select class="form-select form-select-sm" v-model="addedSubject[index].mi_tag">
+                                                                                <option value="">-- Select Type --</option>
+                                                                                <option :value="1">Already Taken</option>
+                                                                                <option :value="2">Advance</option>
+                                                                                <option :value="3">Re-take / Back Subject</option>
+                                                                            </select>
+                                                                        </div> -->
+                                                                        <div class="mt-3 mb-1">
+                                                                            <button v-if="!forUpdate" @click="removeSubject(index)" type="button"
+                                                                            class="neu-btn neu-red p-2">Remove</button>
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="w-100">
+                                    <div class="d-flex flex-column gap-2 p-3">
+                                        <p class="fst-italic"><span class="fw-bold text-primary">Note: </span> 
+                                            If the student enrolls specific subject only, you should select the curriculum where the subject belongs to before saving the changes.
+                                        </p>   
+                                        <button @click="saveData()" :disabled="saving" type="button" class="neu-btn neu-green p-2" v-if="!forUpdate">Save Taggings</button> 
+                                    </div>
+                                </div>
+                            </div>
+                        </div>    
+                    </div>
+                    <div v-else class="container overflow-hidden p-3">
+                        <NeuLoader2>Saving Items Please Wait...</NeuLoader2>
                     </div>
                 </div>
                 <div class="tab-pane fade" id="ctab2" role="tabpanel" aria-labelledby="tab2">
@@ -946,6 +1000,7 @@ const filterCurriculum = () => {
                         </div>
                     </div>
                 </div>
+                
             </div>
         </div>
     </div>
@@ -957,23 +1012,5 @@ const filterCurriculum = () => {
 }
 .nav-link:hover {
     color: rgb(27, 155, 106);
-}
-.dropdown-item:hover {
-    background-color: rgb(27, 155, 106);
-    color: white;
-}
-.hover-effect {
-    cursor: pointer;
-    transition: 0.2s ease;
-}
-
-.dropdown-menu .hover-effect:hover {
-    background-color: rgb(98, 156, 134) !important;
-    color: white !important;
-}
-
-.dropdown-menu .hover-effect:hover .badge {
-    background-color: white !important;
-    color: rgb(27, 155, 106) !important;
 }
 </style>
